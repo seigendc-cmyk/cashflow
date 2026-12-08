@@ -1,0 +1,172 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const { APP, LEGACY, OUT: S, NM } = require('./paths.cjs');
+const NEW = APP;
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1500, height: 950 } });
+  await ctx.route('**/*', r => {
+    const u = r.request().url();
+    if (u.includes('sql-wasm.js')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.js'), contentType: 'application/javascript' });
+    if (u.endsWith('sql-wasm.wasm')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.wasm'), contentType: 'application/wasm' });
+    if (u.includes('tailwindcss')) return r.fulfill({ body: '', contentType: 'application/javascript' });
+    if (u.startsWith('http://localhost')) return r.fulfill({ body: fs.readFileSync(NEW), contentType: 'text/html' });
+    if (u.startsWith('file:') || u.startsWith('data:')) return r.continue();
+    return r.fulfill({ body: '', contentType: 'application/javascript' });
+  });
+  // Fake pickers backed by the origin-private file system (real file handles).
+  await ctx.addInitScript(() => {
+    const pick = async () => (await navigator.storage.getDirectory()).getFileHandle(localStorage.getItem('__pickName') || 'LedgerFlow-data.sqlite', { create: true });
+    window.showSaveFilePicker = async () => pick();
+    window.showOpenFilePicker = async () => [await pick()];
+    if (localStorage.getItem('__denyPerm') === '1') {
+      const proto = Object.getPrototypeOf(Object.getPrototypeOf(FileSystemFileHandle.prototype)) || FileSystemHandle.prototype;
+      FileSystemHandle.prototype.queryPermission = async () => 'prompt';
+      FileSystemHandle.prototype.requestPermission = async () => { localStorage.setItem('__denyPerm', '0'); return 'granted'; };
+    }
+  });
+  const errs = [];
+  const check = (cond, msg) => console.log((cond ? 'PASS ' : 'FAIL ') + msg);
+  const p = await ctx.newPage();
+  p.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
+  p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  p.on('dialog', d => d.accept());
+  const URL = 'http://localhost:8765/cashflow_manager.html';
+  await p.goto(URL); await p.waitForTimeout(2000);
+
+  const readFile = () => p.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    try { const f = await (await root.getFileHandle(localStorage.getItem('__pickName') || 'LedgerFlow-data.sqlite')).getFile(); return { size: f.size, crc: crc32(new Uint8Array(await f.arrayBuffer())) }; } catch (e) { return null; }
+  });
+  const slots = () => p.evaluate(async () => {
+    const a = await idbGet('slot_A'), bb = await idbGet('slot_B');
+    return { a: a && a.seq, b: bb && bb.seq, lastSlotIndex, saveSeq };
+  });
+  const addEntry = (id, amount) => p.evaluate(async ([id, amount]) => {
+    const per = generatePeriods();
+    state.entries.push(normalizeEntry({ id, projectId: state.activeProjectId, accountId: state.accounts.find(a => a.type === 'IN' && a.parentId).id, date: per[1].startStr, periodKey: per[1].startStr, amount, status: 'FORECAST' }));
+    await saveState(); renderApp();
+  }, [id, amount]);
+  const hasEntry = id => p.evaluate(id => state.entries.some(e => e.id === id), id);
+
+  // 1. Two slots alternate, newest seq wins
+  await addEntry('t1', 100);
+  await addEntry('t2', 200);
+  let s = await slots();
+  check(s.a && s.b && Math.abs(s.a - s.b) === 1, `slots A and B both written and alternate (A=${s.a}, B=${s.b})`);
+  check(await p.evaluate(async () => !(await idbGet('primary_ledger_db_v2'))), 'old single-copy save removed once both slots exist');
+
+  // 2. Damage the newest slot -> reload loads the previous save
+  await p.evaluate(async () => {
+    const key = lastSlotIndex === 0 ? 'slot_A' : 'slot_B';
+    const rec = await idbGet(key);
+    rec.bytes = rec.bytes.slice(); rec.bytes[5000 % rec.bytes.length] ^= 0xff; rec.bytes[200] ^= 0xff;
+    await idbPut(key, rec);
+    localStorage.removeItem('ledgerflow_sqlite_v3'); // force use of slots only
+  });
+  await p.reload(); await p.waitForTimeout(2000);
+  const rep = await p.evaluate(() => storageLoadReport);
+  check(rep.usedOlderCopy && await hasEntry('t1') && !(await hasEntry('t2')), `damaged newest copy skipped, previous save loaded (${rep.source})`);
+  const notice = await p.locator('#appNotice').textContent();
+  check(/newest save was damaged/.test(notice), 'user is told the previous save was loaded');
+  await addEntry('t3', 300);
+  s = await slots();
+  check(await p.evaluate(async () => { const x = await idbGet(lastSlotIndex === 0 ? 'slot_A' : 'slot_B'); return crc32(x.bytes) === x.crc; }), 'next save overwrites the damaged slot with a good copy');
+
+  // 3. Link a disk file
+  check(!(await p.isVisible('#diskStatusChip')), 'no file chip before linking');
+  await p.click('#headerHamburgerBtn'); await p.click('text=Backup & Restore'); await p.waitForTimeout(200);
+  await p.click('#diskLinkBtn'); await p.waitForTimeout(800);
+  let f = await readFile();
+  let appCrc = await p.evaluate(() => crc32(db.export()));
+  check(f && f.crc === appCrc, 'linking writes the current data to the file');
+  check(await p.evaluate(() => disk.status) === 'connected' && await p.isVisible('#diskStatusChip'), 'status chip shows the file is connected');
+  await p.screenshot({ path: S + '/disk_panel.png' });
+  await p.evaluate(() => closeBackupModal());
+  await addEntry('t4', 400);
+  f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
+  check(f.crc === appCrc, 'every change is written to the file');
+
+  // 4. Reload, permission still granted, file unchanged -> reconnects silently
+  await addEntry('t5', 500);
+  await p.reload(); await p.waitForTimeout(2200);
+  check(await p.evaluate(() => disk.status) === 'connected' && await p.isHidden('#diskConflictModal'), 'after restart the unchanged file reconnects without questions');
+  await addEntry('t6', 600);
+  f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
+  check(f.crc === appCrc, 'saving to the file continues after restart');
+
+  // 5. Browser data wiped (like the power-cut case) -> open file restores everything
+  await p.evaluate(async () => {
+    for (const k of ['slot_A', 'slot_B', 'disk_file_link', 'replaced_copy']) await idbDelete(k);
+    localStorage.removeItem('ledgerflow_sqlite_v3');
+  });
+  await p.reload(); await p.waitForTimeout(2000);
+  check(!(await hasEntry('t6')), 'with browser data wiped the app starts empty');
+  await p.click('#headerHamburgerBtn'); await p.click('text=Backup & Restore'); await p.waitForTimeout(200);
+  await p.click('#diskOpenBtn'); await p.waitForTimeout(1000);
+  check(await hasEntry('t1') && await hasEntry('t6') && await p.evaluate(() => disk.status) === 'connected', 'opening the data file brings back all data and resumes saving to it');
+  check(await p.isVisible('#safetyCopyRow'), 'the replaced (empty) copy is kept and downloadable');
+  await p.evaluate(() => closeBackupModal());
+
+  // 6. File changed elsewhere -> conflict chooser, nothing overwritten
+  await p.evaluate(async () => {
+    const probe = new SQL.Database(db.export());
+    probe.run(`INSERT INTO projects (id, name, description, opening_balance, period_type, start_date, num_periods, liquidity_mode, currency, created_at) VALUES ('p_other','From other PC','',0,'MONTH','2026-01-01',12,'OPEN_PLUS_REALISED','USD','x')`);
+    const bytes = probe.export(); probe.close();
+    const w = await disk.handle.createWritable(); await w.write(bytes); await w.close();
+  });
+  const otherCrc = (await readFile()).crc;
+  await p.reload(); await p.waitForTimeout(2200);
+  check(await p.isVisible('#diskConflictModal') && await p.evaluate(() => disk.status) === 'conflict', 'a file changed elsewhere opens the "which copy" chooser');
+  await p.screenshot({ path: S + '/disk_conflict.png' });
+  await addEntry('t7', 700).catch(() => {});
+  check((await readFile()).crc === otherCrc, 'while undecided the file is not overwritten');
+  await p.click('#diskUseFileBtn'); await p.waitForTimeout(800);
+  check(await p.evaluate(() => state.projects.some(x => x.id === 'p_other')) && await p.evaluate(() => disk.status) === 'connected', '"Use the file on disk" loads it and resumes saving');
+
+  // 7. Conflict -> keep app copy overwrites file
+  await p.evaluate(async () => {
+    const probe = new SQL.Database(db.export()); probe.run(`DELETE FROM projects WHERE id='p_other'`);
+    const bytes = probe.export(); probe.close();
+    const w = await disk.handle.createWritable(); await w.write(bytes); await w.close();
+  });
+  await p.reload(); await p.waitForTimeout(2200);
+  await p.click("text=Keep the app's copy"); await p.waitForTimeout(800);
+  f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
+  check(f.crc === appCrc && await p.evaluate(() => state.projects.some(x => x.id === 'p_other')), '"Keep the app\'s copy" overwrites the file with the app data');
+
+  // 8. Permission needs re-granting after restart -> banner + Reconnect
+  await p.evaluate(() => localStorage.setItem('__denyPerm', '1'));
+  await p.reload(); await p.waitForTimeout(2200);
+  const bannerVis = await p.isVisible('#diskFileBanner');
+  check(bannerVis && await p.evaluate(() => disk.status) === 'needs-permission', 'when Chrome asks again, a Reconnect banner appears');
+  await p.screenshot({ path: S + '/disk_reconnect.png' });
+  const before = (await readFile()).crc;
+  await addEntry('t8', 800);
+  check((await readFile()).crc === before, 'no file writes until reconnected');
+  await p.click('#diskFileBanner >> text=Reconnect'); await p.waitForTimeout(800);
+  f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
+  check(f.crc === appCrc && await p.isHidden('#diskFileBanner'), 'Reconnect writes the latest data and the banner disappears');
+
+  // 9. Burst of saves is serialised (no overlapping writes, last state wins)
+  await p.evaluate(async () => {
+    const per = generatePeriods(); const acc = state.accounts.find(a => a.type === 'IN' && a.parentId).id;
+    const ps = [];
+    for (let i = 0; i < 8; i++) { state.entries.push(normalizeEntry({ id: 'burst' + i, projectId: state.activeProjectId, accountId: acc, date: per[0].startStr, periodKey: per[0].startStr, amount: 10 + i, status: 'FORECAST' })); ps.push(saveState()); }
+    await Promise.all(ps);
+  });
+  await p.waitForTimeout(500);
+  f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
+  check(f.crc === appCrc, 'rapid changes: file ends with the latest data');
+  await p.reload(); await p.waitForTimeout(2200);
+  check(await hasEntry('burst7'), 'rapid changes survive a restart');
+
+  // 10. Unlink
+  await p.click('#headerHamburgerBtn'); await p.click('text=Backup & Restore'); await p.waitForTimeout(200);
+  await p.click('#diskUnlinkBtn'); await p.waitForTimeout(300);
+  check(await p.evaluate(async () => disk.status === 'none' && !(await idbGet('disk_file_link'))) && await p.isHidden('#diskStatusChip'), 'unlinking stops saving to the file');
+
+  console.log(errs.length ? errs.join('\n') : 'no page errors');
+  await b.close();
+})();
