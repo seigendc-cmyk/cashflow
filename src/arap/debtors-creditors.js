@@ -10,7 +10,9 @@ import { addDaysISO } from '../settings/defaults.js';
 import { saveState } from '../storage/database.js';
 import { populatePartyDatalist } from '../transactions/entry-form.js';
 import { logAudit, normalizeEntry, todayISO } from '../transactions/lifecycle.js';
-import { escapeHTML, formatCurrency } from '../ui/header-menu.js';
+import { escapeHTML, formatCurrency } from '../core/format.js';
+import { showPage } from '../ui/router.js';
+import { confirmDialog } from '../ui/dialogs.js';
 
 // =========================================================================
 // DEBTORS (ACCOUNTS RECEIVABLE) & CREDITORS (ACCOUNTS PAYABLE) ENGINE
@@ -57,11 +59,11 @@ function openARAPModal(tab = 'DEBTOR') {
   store.activeARAPTab = tab === 'CREDITOR' ? 'CREDITOR' : 'DEBTOR';
   closeARAPSettlePanel();
   switchARAPTab(store.activeARAPTab);
-  document.getElementById('arapModal').classList.remove('hidden');
+  showPage('arap');
 }
 
 function closeARAPModal() {
-  document.getElementById('arapModal').classList.add('hidden');
+  showPage('dashboard');
 }
 
 function switchARAPTab(tab) {
@@ -69,13 +71,8 @@ function switchARAPTab(tab) {
   const dBtn = document.getElementById('arap-tab-DEBTOR');
   const cBtn = document.getElementById('arap-tab-CREDITOR');
 
-  if (store.activeARAPTab === 'DEBTOR') {
-    dBtn.className = 'px-4 py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer';
-    cBtn.className = 'px-4 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer';
-  } else {
-    dBtn.className = 'px-4 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer';
-    cBtn.className = 'px-4 py-1.5 rounded-md text-xs font-semibold bg-purple-600 text-white shadow-sm transition cursor-pointer';
-  }
+  dBtn.setAttribute('aria-selected', String(store.activeARAPTab === 'DEBTOR'));
+  cBtn.setAttribute('aria-selected', String(store.activeARAPTab === 'CREDITOR'));
 
   resetARAPForm();
   renderARAPLedger();
@@ -119,17 +116,17 @@ function resetARAPForm() {
 
   if (store.activeARAPTab === 'DEBTOR') {
     heading.textContent = 'Add Debtor Invoice (Expected Receipt)';
-    heading.className = 'text-xs font-bold uppercase tracking-wider text-indigo-700';
+    heading.className = 'card-title';
     partyLabel.textContent = 'Customer / Debtor (Select or Type New)';
     submitBtn.textContent = 'Save Debtor';
-    submitBtn.className = 'w-full px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer';
+    submitBtn.className = 'btn btn-primary w-full';
     populatePartyDatalist('arapPartyDatalist', 'DEBTOR');
   } else {
     heading.textContent = 'Add Creditor Bill (Expected Payment)';
-    heading.className = 'text-xs font-bold uppercase tracking-wider text-purple-700';
+    heading.className = 'card-title';
     partyLabel.textContent = 'Supplier / Creditor (Select or Type New)';
     submitBtn.textContent = 'Save Creditor';
-    submitBtn.className = 'w-full px-3 py-2 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-500 text-white transition cursor-pointer';
+    submitBtn.className = 'btn btn-primary w-full';
     populatePartyDatalist('arapPartyDatalist', 'CREDITOR');
   }
 
@@ -247,6 +244,9 @@ function editARAPItem(id) {
 }
 
 async function deleteARAPItem(id) {
+  const item = store.state.arapItems.find(i => i.id === id);
+  const ok = await confirmDialog({ title: 'Delete this item?', message: `${item ? item.partyName : 'The item'} and any payments recorded against it will be deleted.`, confirmText: 'Delete', danger: true });
+  if (!ok) return;
   store.state.arapItems = store.state.arapItems.filter(i => i.id !== id);
   store.state.entries = store.state.entries.filter(e => e.arapId !== id);
   await saveState();
@@ -428,7 +428,7 @@ function renderARAPLedger() {
         <td class="px-3.5 py-2.5 font-mono text-slate-800 font-medium">${escapeHTML(item.expectedDate)}</td>
         <td class="px-3.5 py-2.5 text-right font-mono text-slate-700">${formatCurrency(total)}</td>
         <td class="px-3.5 py-2.5 text-right font-mono text-emerald-700">${formatCurrency(settled)}</td>
-        <td class="px-3.5 py-2.5 text-right font-mono font-bold ${isSettled ? 'text-slate-400' : (item.kind === 'DEBTOR' ? 'text-indigo-700' : 'text-purple-700')}">
+        <td class="px-3.5 py-2.5 text-right font-mono font-bold ${isSettled ? 'text-slate-400' : (item.kind === 'DEBTOR' ? 'text-zinc-700' : 'text-purple-700')}">
           ${formatCurrency(balance)}
         </td>
         <td class="px-3.5 py-2.5 text-center">
@@ -440,12 +440,12 @@ function renderARAPLedger() {
         </td>
         <td class="px-3.5 py-2.5 text-right whitespace-nowrap space-x-1">
           ${!isSettled ? `
-            <button type="button" onclick="openARAPSettlePanel('${item.id}')" class="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-white font-semibold cursor-pointer">
+            <button type="button" onclick="openARAPSettlePanel('${item.id}')" class="btn btn-primary btn-sm">
               ${item.kind === 'DEBTOR' ? 'Receive / Schedule' : 'Pay / Schedule'}
             </button>
           ` : ''}
-          <button type="button" onclick="editARAPItem('${item.id}')" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer">Edit</button>
-          <button type="button" onclick="deleteARAPItem('${item.id}')" class="px-2 py-1 rounded bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 cursor-pointer">Delete</button>
+          <button type="button" onclick="editARAPItem('${item.id}')" class="btn btn-secondary btn-xs">Edit</button>
+          <button type="button" onclick="deleteARAPItem('${item.id}')" class="btn btn-danger btn-xs">Delete</button>
         </td>
       </tr>
     `;

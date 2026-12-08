@@ -95,7 +95,7 @@ const OLD = LEGACY, NEW = APP;
   console.log('audit rows', auditRows);
   check(auditRows >= 6, 'audit log has the events');
   await p.screenshot({ path: S + '/audit.png' });
-  await p.keyboard.press('Escape');
+  await p.evaluate(() => navigate('dashboard')); await p.waitForTimeout(200);
 
   // 8. Grid: approve the legacy payroll entry, then try to edit its cell below the locked amount
   await p.evaluate(async () => { await applyStatusChange('tx_legacy_out', 'APPROVED', ''); });

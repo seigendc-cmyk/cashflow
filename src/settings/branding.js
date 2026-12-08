@@ -3,7 +3,7 @@
  */
 
 import { store } from '../core/store.js';
-import { escapeHTML } from '../ui/header-menu.js';
+import { escapeHTML } from '../core/format.js';
 
 // ---------------- Company branding ----------------
 function applyCompanyBranding() {

@@ -9,7 +9,8 @@ import { calculateProjection, dismissOverdraftBanner, showOverdraftBanner } from
 import { can, permForTransition } from '../staff/permissions.js';
 import { saveState } from '../storage/database.js';
 import { TX_STATUS_META, TX_STATUS_ORDER, getAuditLog, getOutstanding, logAudit, projectedAmount, round2, showNotice, statusBadgeHTML, todayISO } from '../transactions/lifecycle.js';
-import { escapeHTML, formatCurrency } from '../ui/header-menu.js';
+import { escapeHTML, formatCurrency } from '../core/format.js';
+import { showPage } from '../ui/router.js';
 
 // =========================================================================
 // TRANSACTION REGISTER: STATUS TRANSITIONS, SETTLEMENT & AUDIT TRAIL
@@ -42,13 +43,12 @@ function openTxRegisterModal(cell = null) {
   if (typeSel) typeSel.value = 'ALL';
   const search = document.getElementById('regSearch');
   if (search) search.value = '';
-  document.getElementById('txRegisterModal').classList.remove('hidden');
+  showPage('register');
   renderTxRegister();
 }
 
 function closeTxRegisterModal() {
-  const modal = document.getElementById('txRegisterModal');
-  if (modal) modal.classList.add('hidden');
+  showPage('dashboard');
   store.registerView.action = null;
 }
 
@@ -94,9 +94,7 @@ function renderTxRegister() {
 
   ['ITEMS', 'AUDIT'].forEach(t => {
     const btn = document.getElementById(`regTab-${t}`);
-    if (btn) btn.className = t === store.registerView.tab
-      ? 'px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 cursor-pointer'
-      : 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-300 hover:text-white cursor-pointer';
+    if (btn) btn.setAttribute('aria-selected', String(t === store.registerView.tab));
   });
 
   const filterBar = document.getElementById('regFilterBar');
@@ -116,9 +114,9 @@ function renderTxRegister() {
   if (store.registerView.cell) {
     const acc = store.state.accounts.find(a => a.id === store.registerView.cell.accountId);
     const period = generatePeriods()[store.registerView.cell.periodIndex];
-    chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-900 text-[11px] font-semibold';
+    chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-100 text-zinc-900 text-[11px] font-semibold';
     chip.innerHTML = `Cell: ${escapeHTML(acc ? acc.code + ' ' + acc.name : 'Account')} • ${escapeHTML(period?.label || '')}
-      <button type="button" onclick="clearRegisterCellFilter()" class="ml-1 underline cursor-pointer">Show all</button>`;
+      <button type="button" onclick="clearRegisterCellFilter()" class="btn btn-link ml-1">Show all</button>`;
   } else {
     chip.className = 'hidden';
     chip.innerHTML = '';
@@ -132,7 +130,7 @@ function renderTxRegister() {
   });
   summaryEl.innerHTML = TX_STATUS_ORDER.map(st => `
     <button type="button" onclick="document.getElementById('regStatusFilter').value='${st}'; renderTxRegister();"
-      class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 hover:border-slate-400 bg-white text-[11px] cursor-pointer" title="${escapeHTML(TX_STATUS_META[st].hint)}">
+      class="btn btn-secondary btn-xs" title="${escapeHTML(TX_STATUS_META[st].hint)}">
       ${statusBadgeHTML(st)}
       <span class="font-mono text-slate-700">${counts[st] || 0}</span>
       <span class="font-mono text-slate-400">${formatCurrency(sums[st] || 0)}</span>
@@ -149,19 +147,18 @@ function renderTxRegister() {
     let actionsHtml;
     if (e.arapId) {
       actionsHtml = `<button type="button" onclick="closeTxRegisterModal(); openARAPModal('${acc?.type === 'IN' ? 'DEBTOR' : 'CREDITOR'}')"
-        class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer" title="Debtor/Creditor items are settled in the Debtors &amp; Creditors ledger">Debtors &amp; Creditors →</button>`;
+        class="btn btn-secondary btn-xs" title="Debtor/Creditor items are settled in the Debtors &amp; Creditors ledger">Debtors &amp; Creditors →</button>`;
     } else {
       const transitions = TX_TRANSITIONS[e.status] || [];
       const permitted = transitions.filter(([to]) => can(permForTransition(e, to)));
       actionsHtml = permitted.length ? permitted.map(([to, label]) => {
-        const tone = to === 'APPROVED' || to === 'SETTLE' ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
-          : to === 'CANCELLED' || to === 'REVERSED' ? 'bg-white hover:bg-rose-50 text-rose-700 border border-rose-200'
-          : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200';
-        return `<button type="button" onclick="startRegisterAction('${escapeHTML(e.id)}', '${to}')" class="px-2 py-1 rounded-md text-[11px] font-semibold ${tone} cursor-pointer">${escapeHTML(label)}</button>`;
+        const tone = to === 'APPROVED' || to === 'SETTLE' ? 'btn-primary'
+          : to === 'CANCELLED' || to === 'REVERSED' ? 'btn-danger' : 'btn-secondary';
+        return `<button type="button" onclick="startRegisterAction('${escapeHTML(e.id)}', '${to}')" class="btn btn-ghost btn-xs">${escapeHTML(label)}</button>`;
       }).join('') : `<span class="text-[11px] text-slate-400">${transitions.length ? 'No actions for your role' : 'Closed'}</span>`;
     }
     return `
-      <tr class="${isSelected ? 'bg-indigo-50' : 'hover:bg-slate-50'} align-top">
+      <tr class="${isSelected ? 'bg-zinc-50' : 'hover:bg-slate-50'} align-top">
         <td class="px-3 py-2 font-mono text-[11px] text-slate-600 whitespace-nowrap">${escapeHTML(e.txRef)}</td>
         <td class="px-3 py-2 font-mono text-[11px] text-slate-700 whitespace-nowrap">${escapeHTML(e.date || '')}${e.actualDate && e.settledAmount > 0 ? `<div class="text-[10px] text-emerald-700">paid ${escapeHTML(e.actualDate)}</div>` : ''}</td>
         <td class="px-3 py-2 text-xs"><span class="font-mono font-semibold ${typeCls}">${escapeHTML(acc?.code || '—')}</span> <span class="text-slate-700">${escapeHTML(acc?.name || 'Unknown account')}</span></td>
@@ -261,23 +258,23 @@ function renderRegisterActionPanel() {
     return;
   }
   panel.classList.remove('hidden');
-  const head = `<div class="text-xs font-bold text-indigo-950 mb-2">${escapeHTML(entry.txRef)} • ${formatCurrency(entry.amount)} • ${statusBadgeHTML(entry.status)}</div>`;
+  const head = `<div class="text-xs font-bold text-zinc-950 mb-2">${escapeHTML(entry.txRef)} • ${formatCurrency(entry.amount)} • ${statusBadgeHTML(entry.status)}</div>`;
   const buttons = (label, tone) => `
-    <button type="button" onclick="confirmRegisterAction()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white ${tone} cursor-pointer">${label}</button>
-    <button type="button" onclick="cancelRegisterAction()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white cursor-pointer">Back</button>`;
+    <button type="button" onclick="confirmRegisterAction()" class="btn btn-primary btn-sm">${label}</button>
+    <button type="button" onclick="cancelRegisterAction()" class="btn btn-secondary btn-sm">Back</button>`;
   if (act.type === 'SETTLE') {
     const outstanding = getOutstanding(entry);
     panel.innerHTML = head + `
       <div class="flex flex-wrap items-end gap-3">
         <div>
           <label for="regSettleAmount" class="block text-[11px] font-semibold text-slate-700 mb-1">Amount settled now (max ${formatCurrency(outstanding)})</label>
-          <input id="regSettleAmount" type="number" step="0.01" min="0.01" max="${outstanding}" value="${outstanding.toFixed(2)}" class="w-40 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+          <input id="regSettleAmount" type="number" step="0.01" min="0.01" max="${outstanding}" value="${outstanding.toFixed(2)}" class="field field-sm w-40 font-mono" />
         </div>
         <div>
           <label for="regSettleDate" class="block text-[11px] font-semibold text-slate-700 mb-1">Actual payment / receipt date</label>
-          <input id="regSettleDate" type="date" value="${todayISO()}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+          <input id="regSettleDate" type="date" value="${todayISO()}" class="field field-sm font-mono" />
         </div>
-        <div class="flex items-center gap-1.5">${buttons('Confirm Settlement', 'bg-emerald-600 hover:bg-emerald-500')}</div>
+        <div class="flex items-center gap-1.5">${buttons('Confirm Settlement', 'btn-primary')}</div>
       </div>
       <p class="mt-2 text-[11px] text-slate-600">Settling less than the outstanding balance marks the item Partially Settled; the rest stays projected.</p>`;
   } else {
@@ -286,9 +283,9 @@ function renderRegisterActionPanel() {
       <div class="flex flex-wrap items-end gap-3">
         <div class="flex-1 min-w-[240px]">
           <label for="regReason" class="block text-[11px] font-semibold text-slate-700 mb-1">Reason (required, kept in the audit log)</label>
-          <input id="regReason" type="text" placeholder="${isReverse ? 'e.g. Payment bounced / refunded' : 'e.g. Order withdrawn'}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          <input id="regReason" type="text" placeholder="${isReverse ? 'e.g. Payment bounced / refunded' : 'e.g. Order withdrawn'}" class="field field-sm w-full" />
         </div>
-        <div class="flex items-center gap-1.5">${buttons(isReverse ? 'Confirm Reversal' : 'Confirm Cancellation', 'bg-rose-600 hover:bg-rose-500')}</div>
+        <div class="flex items-center gap-1.5">${buttons(isReverse ? 'Confirm Reversal' : 'Confirm Cancellation', 'btn-danger')}</div>
       </div>
       <p class="mt-2 text-[11px] text-slate-600">${escapeHTML(TX_STATUS_META[act.type].hint)} This cannot be undone.</p>`;
   }

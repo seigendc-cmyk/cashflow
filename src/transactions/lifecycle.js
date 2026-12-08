@@ -6,7 +6,7 @@ import { store } from '../core/store.js';
 import { formatISODate } from '../core/dates.js';
 import { currentActorName } from '../staff/permissions.js';
 import { queryAllObjects } from '../storage/database.js';
-import { escapeHTML } from '../ui/header-menu.js';
+import { escapeHTML } from '../core/format.js';
 
 // =========================================================================
 // 9-STATE TRANSACTION LIFECYCLE & CASH RULES
@@ -23,7 +23,7 @@ const TX_STATUS_META = {
   PARTIALLY_SETTLED: { label: 'Partially Settled', badge: 'bg-teal-100 text-teal-800',              projected: true,  actual: true,  commitment: true,  hint: 'Settled part is Actual Cash; the balance stays projected.' },
   SETTLED:           { label: 'Settled',           badge: 'bg-emerald-100 text-emerald-800',        projected: true,  actual: true,  commitment: false, hint: 'Completed. Settled amount is Actual Cash.' },
   CANCELLED:         { label: 'Cancelled',         badge: 'bg-rose-100 text-rose-800 line-through', projected: false, actual: false, commitment: false, hint: 'Cancelled before completion. Excluded everywhere.' },
-  REVERSED:          { label: 'Reversed',          badge: 'bg-slate-800 text-rose-200',             projected: false, actual: false, commitment: false, hint: 'Completed then reversed. Net cash impact is zero.' }
+  REVERSED:          { label: 'Reversed',          badge: 'bg-zinc-200 text-zinc-700',             projected: false, actual: false, commitment: false, hint: 'Completed then reversed. Net cash impact is zero.' }
 };
 const TX_STATUS_ORDER = ['DRAFT', 'FORECAST', 'PENDING_APPROVAL', 'APPROVED', 'DUE', 'PARTIALLY_SETTLED', 'SETTLED', 'CANCELLED', 'REVERSED'];
 // Statuses whose figures the grid's inline editing may overwrite
@@ -178,13 +178,11 @@ store.noticeTimer = null;
 function showNotice(message, tone = 'info') {
   const el = document.getElementById('appNotice');
   if (!el) return;
-  const tones = {
-    info: 'bg-slate-900 text-white',
-    error: 'bg-rose-600 text-white',
-    success: 'bg-emerald-600 text-white'
-  };
-  el.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] max-w-xl px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium ${tones[tone] || tones.info}`;
-  el.textContent = message;
+  const dots = { info: 'bg-zinc-400', error: 'bg-red-600', success: 'bg-emerald-600' };
+  el.className = 'toast';
+  el.setAttribute('role', tone === 'error' ? 'alert' : 'status');
+  el.innerHTML = `<span class="dot ${dots[tone] || dots.info} mt-1.5"></span><span class="flex-1"></span><button type="button" class="btn btn-ghost btn-xs -my-1 -mr-2" aria-label="Dismiss" onclick="this.parentElement.classList.add('hidden')">&times;</button>`;
+  el.children[1].textContent = message;
   clearTimeout(store.noticeTimer);
   store.noticeTimer = setTimeout(() => el.classList.add('hidden'), 4500);
 }

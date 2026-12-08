@@ -29,10 +29,16 @@ function tinyPng() { // 2x2 red PNG
   p.on('dialog', d => d.accept());
   await p.goto('file://' + NEW); await p.waitForTimeout(2000);
   const visible = async sel => p.locator(sel).first().isVisible();
-  const menuHas = async text => { await p.click('#headerHamburgerBtn'); const v = await p.locator('#headerHamburgerMenu button', { hasText: text }).first().isVisible(); await p.evaluate(() => closeHeaderMenu()); return v; };
+  const NAV = { 'Staff & Roles': 'staff', 'Company Settings': 'settings', 'Backup': 'data', 'Financial': 'reports', 'Transaction Register': 'register' };
+  const menuHas = async text => {
+    if (NAV[text]) return p.locator(`[data-nav="${NAV[text]}"]`).isVisible();
+    if (!(await p.locator('#newEntryBtn').isVisible())) return false;
+    await p.click('#newEntryBtn'); const v = await p.locator('#newEntryMenu [role="menuitem"]', { hasText: text === 'Record CAPEX' || text === 'CAPEX' ? 'Capital expense' : text === 'Record Cash-In' ? 'Cash-in receipt' : text }).first().isVisible();
+    await p.evaluate(() => closeNewEntryMenu()); return v;
+  };
 
   // Company
-  await p.click('#headerHamburgerBtn'); await p.click('text=Company Settings & Printing'); await p.waitForTimeout(200);
+  await p.click('[data-nav="settings"]'); await p.waitForTimeout(200);
   await p.fill('#setCompanyName', 'Acme Holdings (Pvt) Ltd');
   await p.fill('#setTradingName', 'Acme Logistics');
   await p.fill('#setTaxId', 'VAT-123');
@@ -59,7 +65,7 @@ function tinyPng() { // 2x2 red PNG
     await applyStatusChange('tx_rent', 'APPROVED', '');
   });
   await p.waitForTimeout(200);
-  r = await p.evaluate(() => ({ banner: document.getElementById('lowCashBanner').textContent, hidden: document.getElementById('lowCashBanner').classList.contains('hidden'), amber: document.querySelectorAll('#gridTableBody td.bg-amber-500').length, actor: getAuditLog()[0].actor }));
+  r = await p.evaluate(() => ({ banner: document.getElementById('lowCashBanner').textContent, hidden: document.getElementById('lowCashBanner').classList.contains('hidden'), amber: document.querySelectorAll('#gridTableBody td.bg-amber-50').length, actor: getAuditLog()[0].actor }));
   console.log(r.banner.trim().slice(0, 90), '| amber cells', r.amber, '| actor', r.actor);
   check(!r.hidden && r.amber > 0, 'low-cash warning banner and amber cells');
   check(r.actor === 'Dan Director', 'approval stamped with approver name while sign-in is off');

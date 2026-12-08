@@ -76,7 +76,7 @@ const NEW = APP;
 
   // 3. Link a disk file
   check(!(await p.isVisible('#diskStatusChip')), 'no file chip before linking');
-  await p.click('#headerHamburgerBtn'); await p.click('text=Backup & Restore'); await p.waitForTimeout(200);
+  await p.click('[data-nav="data"]'); await p.waitForTimeout(200);
   await p.click('#diskLinkBtn'); await p.waitForTimeout(800);
   let f = await readFile();
   let appCrc = await p.evaluate(() => crc32(db.export()));
@@ -103,7 +103,7 @@ const NEW = APP;
   });
   await p.reload(); await p.waitForTimeout(2000);
   check(!(await hasEntry('t6')), 'with browser data wiped the app starts empty');
-  await p.click('#headerHamburgerBtn'); await p.click('text=Backup & Restore'); await p.waitForTimeout(200);
+  await p.click('[data-nav="data"]'); await p.waitForTimeout(200);
   await p.click('#diskOpenBtn'); await p.waitForTimeout(1000);
   check(await hasEntry('t1') && await hasEntry('t6') && await p.evaluate(() => disk.status) === 'connected', 'opening the data file brings back all data and resumes saving to it');
   check(await p.isVisible('#safetyCopyRow'), 'the replaced (empty) copy is kept and downloadable');
@@ -163,7 +163,7 @@ const NEW = APP;
   check(await hasEntry('burst7'), 'rapid changes survive a restart');
 
   // 10. Unlink
-  await p.click('#headerHamburgerBtn'); await p.click('text=Backup & Restore'); await p.waitForTimeout(200);
+  await p.click('[data-nav="data"]'); await p.waitForTimeout(200);
   await p.click('#diskUnlinkBtn'); await p.waitForTimeout(300);
   check(await p.evaluate(async () => disk.status === 'none' && !(await idbGet('disk_file_link'))) && await p.isHidden('#diskStatusChip'), 'unlinking stops saving to the file');
 

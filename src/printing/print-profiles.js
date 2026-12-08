@@ -6,7 +6,7 @@ import { store } from '../core/store.js';
 import { inputCls, labelCls, renderSettingsTab } from '../settings/settings-page.js';
 import { PAPER_SIZES, saveAppSettings } from '../settings/settings-store.js';
 import { showNotice } from '../transactions/lifecycle.js';
-import { escapeHTML } from '../ui/header-menu.js';
+import { escapeHTML } from '../core/format.js';
 
 // ---------------- Printing ----------------
 function getDefaultPrintProfile() {
@@ -46,8 +46,8 @@ function renderPrintingTab() {
       <td class="px-3 py-2 text-xs font-mono text-right">${Number(p.marginMm)} mm</td>
       <td class="px-3 py-2 text-xs font-mono text-right">${Number(p.scalePct)}%</td>
       <td class="px-3 py-2 text-right whitespace-nowrap">
-        <button type="button" onclick="editPrintProfile('${escapeHTML(p.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white hover:bg-slate-100 cursor-pointer">Edit</button>
-        ${list.length > 1 ? `<button type="button" onclick="deletePrintProfile('${escapeHTML(p.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-rose-700 cursor-pointer">Delete</button>` : ''}
+        <button type="button" onclick="editPrintProfile('${escapeHTML(p.id)}')" class="btn btn-secondary btn-xs">Edit</button>
+        ${list.length > 1 ? `<button type="button" onclick="deletePrintProfile('${escapeHTML(p.id)}')" class="btn btn-danger btn-xs">Delete</button>` : ''}
       </td>
     </tr>`).join('');
   return `
@@ -75,15 +75,15 @@ function renderPrintingTab() {
           <div><label for="prtScale" class="${labelCls}">Scale (%)</label><input id="prtScale" type="number" min="30" max="200" step="5" value="100" class="${inputCls} font-mono" /></div>
         </div>
         <div class="flex justify-end gap-2">
-          <button type="button" onclick="renderSettingsTab()" class="px-3 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white cursor-pointer">Clear</button>
-          <button type="submit" class="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 cursor-pointer">Save Profile</button>
+          <button type="button" onclick="renderSettingsTab()" class="btn btn-secondary btn-sm">Clear</button>
+          <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
         </div>
       </form>
       <form onsubmit="savePrintFooter(event)" class="space-y-2">
         <label for="prtFooter" class="${labelCls}">Footer note on every printout</label>
         <div class="flex gap-2">
           <input id="prtFooter" type="text" value="${escapeHTML(store.appSettings.printing.footerNote)}" class="${inputCls}" />
-          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer whitespace-nowrap">Save Footer</button>
+          <button type="submit" class="btn btn-primary btn-sm whitespace-nowrap">Save Footer</button>
         </div>
       </form>
     </div>`;

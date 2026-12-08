@@ -5,7 +5,9 @@
 import { store } from '../core/store.js';
 import { renderApp } from '../dashboard/grid.js';
 import { saveState } from '../storage/database.js';
-import { escapeHTML } from '../ui/header-menu.js';
+import { escapeHTML } from '../core/format.js';
+import { showPage } from '../ui/router.js';
+import { confirmDialog } from '../ui/dialogs.js';
 
 // =========================================================================
 // 2-LEVEL CHART OF ACCOUNTS (COA) MODAL & HANDLERS
@@ -13,11 +15,11 @@ import { escapeHTML } from '../ui/header-menu.js';
 function openCOAModal() {
   resetCOAForm();
   renderCOALists();
-  document.getElementById('coaModal').classList.remove('hidden');
+  showPage('accounts');
 }
 
 function closeCOAModal() {
-  document.getElementById('coaModal').classList.add('hidden');
+  showPage('dashboard');
 }
 
 function updateCOAParentOptions() {
@@ -114,6 +116,8 @@ async function handleCOASubmit(event) {
 async function deleteCOAAccount(id) {
   const target = store.state.accounts.find(a => a.id === id);
   if (!target) return;
+  const ok = await confirmDialog({ title: `Delete ${target.name}?`, message: target.level === 1 ? 'This group and all of its sub-accounts will be deleted.' : 'This account will be deleted.', confirmText: 'Delete account', danger: true });
+  if (!ok) return;
 
   if (target.level === 1) {
     const childIds = store.state.accounts.filter(a => a.parentId === id).map(a => a.id);
@@ -150,13 +154,13 @@ function renderCOALists() {
         <div class="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div class="flex items-center justify-between px-3 py-2 bg-slate-100 border-b border-slate-200 text-xs">
             <div>
-              <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-slate-800 text-white mr-1.5">L1</span>
+              <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700 mr-1.5">L1</span>
               <span class="font-mono font-bold text-slate-800 mr-1">${escapeHTML(grp.code)}</span>
               <span class="font-bold text-slate-900">${escapeHTML(grp.name)}</span>
             </div>
             <div class="flex items-center gap-1">
-              <button type="button" onclick="editCOAAccount('${grp.id}')" class="px-2 py-0.5 rounded bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium cursor-pointer">Edit</button>
-              <button type="button" onclick="deleteCOAAccount('${grp.id}')" class="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-medium cursor-pointer">Delete</button>
+              <button type="button" onclick="editCOAAccount('${grp.id}')" class="btn btn-secondary btn-xs">Edit</button>
+              <button type="button" onclick="deleteCOAAccount('${grp.id}')" class="btn btn-danger btn-xs">Delete</button>
             </div>
           </div>
           <div class="p-2 space-y-1.5 bg-slate-50/40">
@@ -168,8 +172,8 @@ function renderCOALists() {
                   <span class="font-medium text-slate-800">${escapeHTML(sub.name)}</span>
                 </div>
                 <div class="flex items-center gap-1">
-                  <button type="button" onclick="editCOAAccount('${sub.id}')" class="px-2 py-0.5 rounded bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer">Edit</button>
-                  <button type="button" onclick="deleteCOAAccount('${sub.id}')" class="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 cursor-pointer">Delete</button>
+                  <button type="button" onclick="editCOAAccount('${sub.id}')" class="btn btn-secondary btn-xs">Edit</button>
+                  <button type="button" onclick="deleteCOAAccount('${sub.id}')" class="btn btn-danger btn-xs">Delete</button>
                 </div>
               </div>
             `).join('') : '<div class="text-[11px] text-slate-400 pl-3 py-1">No Level-2 sub-accounts in this group yet.</div>'}

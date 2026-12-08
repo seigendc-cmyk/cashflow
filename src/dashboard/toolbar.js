@@ -8,7 +8,7 @@ import { renderApp } from './grid.js';
 import { calculateProjection, dismissOverdraftBanner, showOverdraftBanner } from '../projection/engine.js';
 import { saveState } from '../storage/database.js';
 import { INLINE_EDITABLE_STATUSES, logAudit, normalizeEntry, projectedAmount, round2, showNotice } from '../transactions/lifecycle.js';
-import { formatCurrency } from '../ui/header-menu.js';
+import { formatCurrency } from '../core/format.js';
 
 // =========================================================================
 // TOOLBAR CONTROLS & INLINE CELL EDITING HANDLERS
@@ -151,7 +151,13 @@ async function handleOpeningBalanceCommit(inputEl) {
   renderApp();
 }
 
+function toggleShowZeros() {
+  store.state.showZeros = !store.state.showZeros;
+  renderApp();
+}
+
 export {
+  toggleShowZeros,
   handleAnchorDateChange,
   handleCellCommit,
   handleOpeningBalanceCommit,

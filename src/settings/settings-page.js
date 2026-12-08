@@ -11,18 +11,18 @@ import { saveAppSettings } from './settings-store.js';
 import { isSignInEnabled } from '../staff/permissions.js';
 import { renderStaffTab } from '../staff/staff-admin.js';
 import { logAudit, round2, showNotice } from '../transactions/lifecycle.js';
-import { currencyOptionsHTML, escapeHTML } from '../ui/header-menu.js';
+import { currencyOptionsHTML, escapeHTML } from '../core/format.js';
+import { setActiveNav, showPage } from '../ui/router.js';
 
 // ---------------- Settings modal ----------------
 function openSettingsModal(tab = 'COMPANY') {
   store.staffUi = { pinResetUserId: null, revealCode: '' };
-  document.getElementById('settingsModal').classList.remove('hidden');
+  showPage('settings', tab === 'STAFF' ? 'staff' : 'settings');
   switchSettingsTab(tab);
 }
 
 function closeSettingsModal() {
-  const m = document.getElementById('settingsModal');
-  if (m) m.classList.add('hidden');
+  showPage('dashboard');
   store.staffUi.revealCode = '';
 }
 
@@ -30,15 +30,16 @@ function switchSettingsTab(tab) {
   store.settingsTab = ['COMPANY', 'DEFAULTS', 'PRINTING', 'STAFF'].includes(tab) ? tab : 'COMPANY';
   ['COMPANY', 'DEFAULTS', 'PRINTING', 'STAFF'].forEach(t => {
     const b = document.getElementById(`setTab-${t}`);
-    if (b) b.className = t === store.settingsTab
-      ? 'px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 cursor-pointer'
-      : 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-300 hover:text-white cursor-pointer';
+    if (b) b.setAttribute('aria-selected', String(t === store.settingsTab));
   });
+  if (!document.getElementById('settingsModal')?.classList.contains('hidden')) {
+    setActiveNav(store.settingsTab === 'STAFF' ? 'staff' : 'settings');
+  }
   renderSettingsTab();
 }
 
-const inputCls = 'w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white';
-const labelCls = 'block text-xs font-semibold text-slate-700 mb-1';
+const inputCls = 'field';
+const labelCls = 'label';
 
 function renderSettingsTab() {
   const el = document.getElementById('settingsContent');
@@ -77,10 +78,10 @@ function renderCompanyTab() {
         <div class="space-y-1.5">
           <label for="setLogoFile" class="${labelCls}">Logo (PNG/JPG, shown in the header and on printouts)</label>
           <input id="setLogoFile" type="file" accept="image/*" onchange="handleLogoUpload(event)" class="text-xs" />
-          ${c.logoDataUrl ? `<button type="button" onclick="removeCompanyLogo()" class="block text-[11px] font-semibold text-rose-700 underline cursor-pointer">Remove logo</button>` : ''}
+          ${c.logoDataUrl ? `<button type="button" onclick="removeCompanyLogo()" class="btn btn-link block">Remove logo</button>` : ''}
         </div>
       </div>
-      <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer">Save Company Details</button></div>
+      <div class="flex justify-end"><button type="submit" class="btn btn-primary btn-sm">Save Company Details</button></div>
     </form>`;
 }
 
@@ -173,7 +174,7 @@ function renderDefaultsTab() {
         <p class="text-[11px] text-slate-500">${isSignInEnabled() ? 'Staff sign-in is on, so the audit log records the signed-in person instead of these names.' : 'Used in the audit log while staff sign-in is off. Once staff sign in, the signed-in person is recorded instead.'}</p>
       </section>
 
-      <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer">Save Defaults &amp; Warnings</button></div>
+      <div class="flex justify-end"><button type="submit" class="btn btn-primary btn-sm">Save Defaults &amp; Warnings</button></div>
     </form>`;
 }
 

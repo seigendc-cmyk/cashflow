@@ -6,7 +6,10 @@
 import { store } from '../core/store.js';
 import * as m0 from '../core/store.js';
 import * as m1 from '../transactions/lifecycle.js';
-import * as m2 from '../ui/header-menu.js';
+import * as m2 from '../core/format.js';
+import * as mShell from '../ui/shell.js';
+import * as mRouter from '../ui/router.js';
+import * as mDialogs from '../ui/dialogs.js';
 import * as m3 from '../core/dates.js';
 import * as m4 from '../storage/persistence.js';
 import * as m5 from '../storage/disk-file.js';
@@ -34,7 +37,7 @@ import * as m26 from '../backup/backup.js';
 import * as m27 from './bootstrap.js';
 
 export function installGlobalBridge() {
-  for (const mod of [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27]) {
+  for (const mod of [mShell, mRouter, mDialogs, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27]) {
     for (const [name, value] of Object.entries(mod)) window[name] = value;
   }
   for (const key of Object.keys(store)) {

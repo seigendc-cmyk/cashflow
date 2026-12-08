@@ -9,7 +9,9 @@ import { calculateProjection } from '../projection/engine.js';
 import { can } from '../staff/permissions.js';
 import { saveState } from '../storage/database.js';
 import { TX_STATUS_META, logAudit, normalizeEntry, projectedAmount, round2, showNotice, statusBadgeHTML, todayISO } from '../transactions/lifecycle.js';
-import { escapeHTML, formatCurrency } from '../ui/header-menu.js';
+import { escapeHTML, formatCurrency } from '../core/format.js';
+import { showPage } from '../ui/router.js';
+import { confirmDialog } from '../ui/dialogs.js';
 
 // =========================================================================
 // FIXED ASSETS: STRAIGHT-LINE DEPRECIATION, REGISTER & DISPOSALS
@@ -86,13 +88,12 @@ function openAssetModal() {
   resetAssetForm();
   closeDisposePanel();
   store.expandedAssetId = null;
-  document.getElementById('assetModal').classList.remove('hidden');
+  showPage('assets');
   renderAssetRegister();
 }
 
 function closeAssetModal() {
-  const m = document.getElementById('assetModal');
-  if (m) m.classList.add('hidden');
+  showPage('dashboard');
 }
 
 function capexAccountOptionsHTML(selectedId) {
@@ -292,7 +293,7 @@ function editAsset(id) {
 async function deleteAsset(id) {
   const a = store.state.fixedAssets.find(x => x.id === id);
   if (!a) return;
-  if (!window.confirm(`Delete ${a.name} from the register? This cannot be undone.`)) return;
+  if (!await confirmDialog({ title: 'Delete asset?', message: `${a.name} will be removed from the fixed-asset register. This cannot be undone.`, confirmText: 'Delete asset', danger: true })) return;
   store.state.fixedAssets = store.state.fixedAssets.filter(x => x.id !== id);
   const linked = [a.linkedTxId, a.disposalTxId].map(tid => store.state.entries.find(e => e.id === tid)).filter(Boolean);
   logAudit(linked[0] || { txRef: a.assetTag }, 'ASSET_DELETE', '', '', a.cost, `Fixed asset ${a.name} deleted from register`);
@@ -325,21 +326,21 @@ function openDisposePanel(id) {
   panel.innerHTML = `
     <div class="flex items-center justify-between">
       <div class="text-xs font-bold text-rose-900">Dispose of ${escapeHTML(a.name)} ${a.assetTag ? `(${escapeHTML(a.assetTag)})` : ''}</div>
-      <button type="button" onclick="closeDisposePanel()" class="text-[11px] font-semibold text-slate-600 underline cursor-pointer">Back</button>
+      <button type="button" onclick="closeDisposePanel()" class="btn btn-link">Back</button>
     </div>
     <input type="hidden" id="disposeAssetId" value="${escapeHTML(a.id)}" />
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div>
         <label for="disposeDate" class="block text-[11px] font-semibold text-slate-700 mb-1">Disposal date</label>
-        <input id="disposeDate" type="date" min="${escapeHTML(a.purchaseDate)}" value="${todayISO() < a.purchaseDate ? a.purchaseDate : todayISO()}" oninput="updateDisposePreview()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+        <input id="disposeDate" type="date" min="${escapeHTML(a.purchaseDate)}" value="${todayISO() < a.purchaseDate ? a.purchaseDate : todayISO()}" oninput="updateDisposePreview()" class="field field-sm w-full font-mono" />
       </div>
       <div>
         <label for="disposeProceeds" class="block text-[11px] font-semibold text-slate-700 mb-1">Sale proceeds (<span data-currency-label>${escapeHTML(store.state.currency)}</span>)</label>
-        <input id="disposeProceeds" type="number" step="0.01" min="0" value="0" oninput="updateDisposePreview()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+        <input id="disposeProceeds" type="number" step="0.01" min="0" value="0" oninput="updateDisposePreview()" class="field field-sm w-full font-mono" />
       </div>
       <div>
         <label for="disposeAccount" class="block text-[11px] font-semibold text-slate-700 mb-1">Record proceeds as Cash-In to</label>
-        <select id="disposeAccount" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white">
+        <select id="disposeAccount" class="field field-sm w-full">
           <option value="">Don't record in cashflow</option>
           ${inAccounts.map(x => `<option value="${escapeHTML(x.id)}" ${defaultIn && x.id === defaultIn.id ? 'selected' : ''}>${escapeHTML(x.code)} — ${escapeHTML(x.name)}</option>`).join('')}
         </select>
@@ -347,7 +348,7 @@ function openDisposePanel(id) {
     </div>
     <div id="disposePreview" class="text-xs text-slate-700"></div>
     <div class="flex justify-end">
-      <button type="button" onclick="confirmDisposeAsset()" class="px-4 py-2 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 cursor-pointer">Confirm Disposal</button>
+      <button type="button" onclick="confirmDisposeAsset()" class="btn btn-danger btn-sm">Confirm Disposal</button>
     </div>
   `;
   updateDisposePreview();
@@ -475,11 +476,11 @@ function renderAssetRegister() {
         <td class="px-3 py-2">${pay ? `${statusBadgeHTML(pay.status)}<div class="font-mono text-[10px] text-slate-500 mt-0.5">${escapeHTML(pay.txRef)}</div>` : '<span class="text-[11px] text-slate-400">Not linked</span>'}</td>
         <td class="px-3 py-2">${statusChip}</td>
         <td class="px-3 py-2"><div class="flex flex-wrap justify-end gap-1">
-          <button type="button" onclick="toggleAssetSchedule('${escapeHTML(a.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white hover:bg-slate-100 cursor-pointer">${isOpen ? 'Hide' : 'Schedule'}</button>
+          <button type="button" onclick="toggleAssetSchedule('${escapeHTML(a.id)}')" class="btn btn-secondary btn-xs">${isOpen ? 'Hide' : 'Schedule'}</button>
           ${a.status === 'ACTIVE' ? `
-            <button type="button" onclick="editAsset('${escapeHTML(a.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white hover:bg-slate-100 cursor-pointer">Edit</button>
-            <button type="button" onclick="openDisposePanel('${escapeHTML(a.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold border border-rose-200 bg-white text-rose-700 hover:bg-rose-50 cursor-pointer">Dispose</button>` : ''}
-          <button type="button" onclick="deleteAsset('${escapeHTML(a.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-rose-700 cursor-pointer">Delete</button>
+            <button type="button" onclick="editAsset('${escapeHTML(a.id)}')" class="btn btn-secondary btn-xs">Edit</button>
+            <button type="button" onclick="openDisposePanel('${escapeHTML(a.id)}')" class="btn btn-danger btn-xs">Dispose</button>` : ''}
+          <button type="button" onclick="deleteAsset('${escapeHTML(a.id)}')" class="btn btn-danger btn-xs">Delete</button>
         </div></td>
       </tr>${schedule}`;
   }).join('');

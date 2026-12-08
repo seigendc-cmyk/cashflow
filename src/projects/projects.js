@@ -9,7 +9,9 @@ import { defaultStartDate } from '../settings/defaults.js';
 import { buildStandardTwoLevelCOA, setSQLSetting, syncStateFromSQLite, writeStateToSQLite } from '../storage/database.js';
 import { persistSQLiteDatabase } from '../storage/persistence.js';
 import { showNotice } from '../transactions/lifecycle.js';
-import { CURRENCIES, currencyOptionsHTML, escapeHTML } from '../ui/header-menu.js';
+import { CURRENCIES, currencyOptionsHTML, escapeHTML } from '../core/format.js';
+import { showPage } from '../ui/router.js';
+import { confirmDialog } from '../ui/dialogs.js';
 
 // =========================================================================
 // MULTI-PROJECT DATASET SWITCHER & MANAGER
@@ -26,11 +28,11 @@ async function switchProject(projectId) {
 
 function openProjectModal() {
   renderProjectList();
-  document.getElementById('projectModal').classList.remove('hidden');
+  showPage('projects');
 }
 
 function closeProjectModal() {
-  document.getElementById('projectModal').classList.add('hidden');
+  showPage('dashboard');
 }
 
 async function handleCreateProject(event) {
@@ -104,6 +106,9 @@ async function handleCreateProject(event) {
 
 async function deleteProjectDataset(projectId) {
   if (store.state.projects.length <= 1) return;
+  const proj = store.state.projects.find(p => p.id === projectId);
+  const ok = await confirmDialog({ title: `Delete ${proj ? proj.name : 'project'}?`, message: 'All of its transactions, debtors, creditors, fixed assets, accounts and audit history will be permanently deleted.', confirmText: 'Delete project', danger: true });
+  if (!ok) return;
   store.db.run('DELETE FROM transactions WHERE project_id = ?;', [projectId]);
   store.db.run('DELETE FROM arap_items WHERE project_id = ?;', [projectId]);
   store.db.run('DELETE FROM transaction_audit_log WHERE project_id = ?;', [projectId]);
@@ -148,16 +153,16 @@ function renderProjectList() {
         <div>
           <div class="flex items-center gap-2">
             <span class="font-bold text-xs text-slate-900">${escapeHTML(p.name)}</span>
-            ${isActive ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-600 text-white">Active</span>' : ''}
+            ${isActive ? '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Active</span>' : ''}
           </div>
           <div class="text-[11px] text-slate-500 mt-0.5">${escapeHTML(p.description || 'No description')} • ${p.granularity} (${p.periodCount} periods)</div>
         </div>
         <div class="flex items-center gap-1.5">
-          <select onchange="changeProjectCurrency('${p.id}', this.value)" aria-label="Currency for ${escapeHTML(p.name)}" title="Display currency (figures are not converted)" class="px-2 py-1.5 rounded-lg border border-slate-300 text-[11px] font-mono bg-white cursor-pointer">
+          <select onchange="changeProjectCurrency('${p.id}', this.value)" aria-label="Currency for ${escapeHTML(p.name)}" title="Display currency (figures are not converted)" class="field field-sm font-mono cursor-pointer">
             ${CURRENCIES.map(c => `<option value="${c.code}" ${c.code === (isActive ? store.state.currency : p.currency) ? 'selected' : ''}>${c.code}</option>`).join('')}
           </select>
-          ${!isActive ? `<button type="button" onclick="switchProject('${p.id}'); closeProjectModal();" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">Open</button>` : ''}
-          ${store.state.projects.length > 1 ? `<button type="button" onclick="deleteProjectDataset('${p.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 cursor-pointer">Delete</button>` : ''}
+          ${!isActive ? `<button type="button" onclick="switchProject('${p.id}'); closeProjectModal();" class="btn btn-primary btn-sm">Open</button>` : ''}
+          ${store.state.projects.length > 1 ? `<button type="button" onclick="deleteProjectDataset('${p.id}')" class="btn btn-danger btn-sm">Delete</button>` : ''}
         </div>
       </div>
     `;

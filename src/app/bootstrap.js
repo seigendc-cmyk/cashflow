@@ -14,6 +14,7 @@ import { buildInitialCleanState, initSQLiteSchema, queryScalar, syncStateFromSQL
 import { fmtStamp, restoreDiskLink } from '../storage/disk-file.js';
 import { loadBinaryFromStorage, updateSQLiteStatusBadge } from '../storage/persistence.js';
 import { showNotice } from '../transactions/lifecycle.js';
+import { initRouter } from '../ui/router.js';
 
 async function bootstrapSQLiteApp() {
   try {
@@ -56,6 +57,7 @@ async function bootstrapSQLiteApp() {
   } else if (store.storageLoadReport.allDamaged) {
     showNotice('Saved browser data could not be read. If you have a data file, use Backup & Restore > Open existing data file.', 'error');
   }
+  initRouter();
   await restoreDiskLink();
 }
 

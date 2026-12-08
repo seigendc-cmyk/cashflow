@@ -3,1237 +3,992 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LedgerFlow — Business Cashflow Projection & Liquidity Control</title>
+  <meta name="color-scheme" content="light" />
+  <title>LedgerFlow — Cashflow &amp; Liquidity</title>
   <script type="module" src="/src/main.js"></script>
 </head>
-<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+<body class="min-h-screen">
+  <a href="#main" class="skip-link">Skip to main content</a>
 
-  <!-- TOP NAVIGATION BAR -->
-  <header class="bg-slate-950 text-white border-b border-slate-800 px-4 sm:px-6 py-3.5 sticky top-0 z-30 shadow-md">
-    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <img id="brandLogo" alt="" class="hidden w-9 h-9 rounded-xl object-contain bg-white p-0.5" />
-        <div id="brandIcon" class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-sm">
-          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-          </svg>
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 id="brandTitle" class="text-base sm:text-lg font-bold tracking-tight text-white">LedgerFlow</h1>
-            <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Live Treasury</span>
-          </div>
-          <p id="brandSubtitle" class="text-xs text-slate-400 hidden sm:block">Multi-Project Cashflow Projection, 2-Level COA &amp; Strict Overdraft Protection</p>
-        </div>
-
-        <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 ml-2">
-          <span class="text-[11px] font-semibold text-slate-400 hidden md:inline">Project:</span>
-          <select id="projectSwitcherSelect" onchange="switchProject(this.value)" aria-label="Select Project Dataset" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer max-w-[160px] truncate"></select>
-          <button onclick="openProjectModal()" class="ml-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition cursor-pointer" title="Manage Project Datasets">
-            + Projects
-          </button>
-        </div>
+  <!-- ===================================================================== -->
+  <!-- SIDEBAR NAVIGATION                                                    -->
+  <!-- ===================================================================== -->
+  <aside id="appSidebar" aria-label="Primary" class="fixed inset-y-0 left-0 z-40 w-64 flex flex-col bg-zinc-50 border-r border-zinc-200 transition-transform duration-200 lg:translate-x-0">
+    <div class="h-16 shrink-0 flex items-center gap-3 px-4 border-b border-zinc-200">
+      <img id="brandLogo" alt="" class="hidden w-9 h-9 rounded-lg object-contain bg-white border border-zinc-200 p-0.5" />
+      <div id="brandIcon" class="w-9 h-9 rounded-lg bg-ink text-white flex items-center justify-center shrink-0" aria-hidden="true">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19V9m5 10V5m5 14v-7m5 7V3"/></svg>
       </div>
-
-      <div class="flex items-center gap-2">
-      <button type="button" id="diskStatusChip" class="hidden"></button>
-      <div id="userChip" class="hidden items-center gap-2 bg-slate-900 border border-slate-700 rounded-xl pl-3 pr-1 py-1">
-        <div class="leading-tight">
-          <div id="userChipName" class="text-xs font-semibold text-white"></div>
-          <div id="userChipRole" class="text-[10px] text-slate-400"></div>
-        </div>
-        <button type="button" onclick="lockApp()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer" title="Lock the app and return to sign-in">Lock</button>
+      <div class="min-w-0">
+        <div id="brandTitle" class="text-sm font-semibold text-zinc-900 truncate">LedgerFlow</div>
+        <div id="brandSubtitle" class="text-2xs text-zinc-500 truncate">Cashflow &amp; liquidity</div>
       </div>
-
-      <!-- MINIMALIST HAMBURGER ACTION MENU -->
-      <div class="relative" id="headerMenuContainer">
-        <button
-          type="button"
-          id="headerHamburgerBtn"
-          onclick="toggleHeaderMenu(event)"
-          aria-expanded="false"
-          aria-haspopup="true"
-          aria-label="Open workspace actions menu"
-          class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-700/90 shadow-sm transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/60"
-        >
-          <svg id="hamburgerIconOpen" class="w-4 h-4 text-slate-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-          <svg id="hamburgerIconClose" class="hidden w-4 h-4 text-slate-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-          <span class="hidden sm:inline tracking-wide">Menu</span>
-        </button>
-
-        <!-- DROPDOWN PANEL -->
-        <div
-          id="headerHamburgerMenu"
-          role="menu"
-          class="hidden absolute right-0 mt-2.5 w-72 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-slate-700/90 shadow-2xl py-2 z-50 text-left origin-top-right"
-        >
-          <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Record Cashflow
-          </div>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openTransactionModal('IN')"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Receipt (Cash-In)</div>
-              <div class="text-[11px] text-slate-400">Log projected or realised revenue</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openTransactionModal('OUT')"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">OpEx (Cash-Out)</div>
-              <div class="text-[11px] text-slate-400">Record operating expenditure</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openTransactionModal('CAPEX')"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">CAPEX</div>
-              <div class="text-[11px] text-slate-400">Record capital asset outlay</div>
-            </div>
-          </button>
-
-          <div class="my-1.5 border-t border-slate-800"></div>
-          <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Ledgers &amp; Structure
-          </div>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openReportsModal('CASH_BANK')"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-teal-500/15 border border-teal-500/30 text-teal-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Financial &amp; Cash/Bank Reports</div>
-              <div class="text-[11px] text-slate-400">Cashbook, liquidity, P&amp;L &amp; AR/AP aging</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openTxRegisterModal()"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Transaction Register</div>
-              <div class="text-[11px] text-slate-400">Approve, settle, reverse &amp; audit trail</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openARAPModal('DEBTOR')"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Debtors &amp; Creditors</div>
-              <div class="text-[11px] text-slate-400">Receivables &amp; payables schedules</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openAssetModal()"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Fixed Assets Register</div>
-              <div class="text-[11px] text-slate-400">Cost, depreciation, book value &amp; disposals</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openCOAModal()"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-slate-700/60 border border-slate-600/70 text-slate-300 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h7" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Chart of Accounts</div>
-              <div class="text-[11px] text-slate-400">Manage 2-level COA groups &amp; lines</div>
-            </div>
-          </button>
-
-          <div class="my-1.5 border-t border-slate-800"></div>
-          <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Data &amp; Recovery
-          </div>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openBackupModal()"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Backup &amp; Restore</div>
-              <div class="text-[11px] text-slate-400">Export or restore database snapshot</div>
-            </div>
-          </button>
-
-          <div class="my-1.5 border-t border-slate-800"></div>
-          <div class="px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Administration
-          </div>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openSettingsModal('COMPANY')"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-slate-700/60 border border-slate-600/70 text-slate-300 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Company Settings &amp; Printing</div>
-              <div class="text-[11px] text-slate-400">Company details, defaults, low-cash warning, print profiles</div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            role="menuitem"
-            onclick="closeHeaderMenu(); openSettingsModal('STAFF')"
-            class="w-full px-3.5 py-2.5 flex items-center gap-3 text-xs font-medium text-slate-100 hover:bg-slate-800/90 transition cursor-pointer"
-          >
-            <span class="w-7 h-7 rounded-lg bg-violet-500/15 border border-violet-500/30 text-violet-400 flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </span>
-            <div class="min-w-0">
-              <div class="font-semibold text-white">Staff &amp; Roles</div>
-              <div class="text-[11px] text-slate-400">PIN sign-in, roles &amp; permissions</div>
-            </div>
-          </button>
-        </div>
-      </div>
-      </div>
-    </div>
-  </header>
-
-  <!-- MAIN WORKSPACE -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
-
-    <!-- OVERDRAFT VIOLATION ALERT BANNER -->
-    <div id="overdraftBanner" class="hidden rounded-xl bg-rose-600 text-white px-4 py-3 shadow-lg border border-rose-500 flex items-start sm:items-center justify-between gap-3">
-      <div class="flex items-start sm:items-center gap-3">
-        <div class="p-1.5 rounded-lg bg-rose-700/80 shrink-0 mt-0.5 sm:mt-0">
-          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-        </div>
-        <div>
-          <div class="text-xs font-bold uppercase tracking-wider text-rose-100">Overdraft Blocked — Liquidity Rule Enforced</div>
-          <p id="overdraftBannerMsg" class="text-xs sm:text-sm font-medium text-white mt-0.5"></p>
-        </div>
-      </div>
-      <button onclick="dismissOverdraftBanner()" class="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-xs font-semibold shrink-0 cursor-pointer">
-        Dismiss
+      <button type="button" onclick="closeMobileNav()" class="btn btn-ghost btn-icon btn-sm ml-auto lg:hidden" aria-label="Close navigation">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
     </div>
 
-    <div id="diskFileBanner" class="hidden items-center justify-between gap-3 rounded-xl bg-amber-100 border border-amber-400 text-amber-950 px-4 py-2.5 text-xs font-medium"></div>
-    <div id="lowCashBanner" class="hidden rounded-xl bg-amber-50 border border-amber-300 text-amber-900 px-4 py-2.5 text-xs font-medium"></div>
-
-    <!-- KPI SUMMARY CARDS -->
-    <section class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
-      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Opening Cash</div>
-        <div id="kpiOpeningCash" class="text-base sm:text-lg font-bold font-mono text-slate-900 mt-1">$0.00</div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Total Cash-Ins</div>
-        <div id="kpiTotalIn" class="text-base sm:text-lg font-bold font-mono text-emerald-700 mt-1">$0.00</div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-700">Total OpEx</div>
-        <div id="kpiTotalOut" class="text-base sm:text-lg font-bold font-mono text-rose-700 mt-1">$0.00</div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">Total CAPEX</div>
-        <div id="kpiTotalCapex" class="text-base sm:text-lg font-bold font-mono text-amber-700 mt-1">$0.00</div>
-      </div>
-      <div onclick="openARAPModal('DEBTOR')" class="bg-white hover:bg-indigo-50/40 rounded-xl border border-indigo-200/80 p-3.5 shadow-sm cursor-pointer transition" title="Click to manage Debtors">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Open Debtors (AR)</div>
-        <div id="kpiOpenDebtors" class="text-base sm:text-lg font-bold font-mono text-indigo-700 mt-1">$0.00</div>
-      </div>
-      <div onclick="openARAPModal('CREDITOR')" class="bg-white hover:bg-purple-50/40 rounded-xl border border-purple-200/80 p-3.5 shadow-sm cursor-pointer transition" title="Click to manage Creditors">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-purple-700">Open Creditors (AP)</div>
-        <div id="kpiOpenCreditors" class="text-base sm:text-lg font-bold font-mono text-purple-700 mt-1">$0.00</div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Projected Closing</div>
-        <div id="kpiClosingCash" class="text-base sm:text-lg font-bold font-mono text-slate-900 mt-1">$0.00</div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Lowest Cash Point</div>
-        <div id="kpiLowestCash" class="text-xs sm:text-sm font-bold font-mono text-sky-700 mt-1.5 truncate">$0.00</div>
-      </div>
-    </section>
-
-    <!-- ACTUAL CASH POSITION (TRANSACTION LIFECYCLE) -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-      <div class="bg-white rounded-xl border border-emerald-200 p-3.5 shadow-sm" title="Opening balance plus settled receipts minus settled payments">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">Actual Cash (Settled)</div>
-        <div id="kpiActualCash" class="text-base sm:text-lg font-bold font-mono text-slate-900 mt-1">$0.00</div>
-        <div id="kpiActualCashSub" class="text-[11px] text-slate-500 mt-0.5 truncate"></div>
-      </div>
-      <div class="bg-white rounded-xl border border-indigo-200 p-3.5 shadow-sm" title="Outstanding balance of approved, due and partially settled payments">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-800">Approved Commitments</div>
-        <div id="kpiCommitments" class="text-base sm:text-lg font-bold font-mono text-indigo-700 mt-1">$0.00</div>
-        <div id="kpiCommitmentsSub" class="text-[11px] text-slate-500 mt-0.5 truncate"></div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm" title="Actual Cash minus Approved Commitments">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Available Cash</div>
-        <div id="kpiAvailableCash" class="text-base sm:text-lg font-bold font-mono text-emerald-700 mt-1">$0.00</div>
-        <div class="text-[11px] text-slate-500 mt-0.5 truncate">Actual Cash − Approved Commitments</div>
-      </div>
-      <button type="button" onclick="openTxRegisterModal()" class="text-left bg-slate-900 hover:bg-slate-800 rounded-xl border border-slate-800 p-3.5 shadow-sm transition cursor-pointer">
-        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Transaction Register</div>
-        <div class="text-base sm:text-lg font-bold text-white mt-1">Approve, settle &amp; audit →</div>
-        <div id="kpiRegisterSub" class="text-[11px] text-slate-400 mt-0.5 truncate"></div>
-      </button>
-    </section>
-
-    <!-- FILTER & LIQUIDITY CONTROLS TOOLBAR -->
-    <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-      <!-- Left: Period Granularity, Start Date, Horizon & Liquidity Funding Toggle -->
-      <div class="flex flex-wrap items-center gap-3">
-        <!-- Period Filter -->
-        <div class="flex items-center gap-1.5">
-          <span class="text-xs font-semibold text-slate-600">Period:</span>
-          <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-            <button onclick="setGranularity('DAY')" id="gran-DAY" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 cursor-pointer">Day</button>
-            <button onclick="setGranularity('WEEK')" id="gran-WEEK" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 cursor-pointer">Week</button>
-            <button onclick="setGranularity('MONTH')" id="gran-MONTH" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer">Month</button>
-            <button onclick="setGranularity('YEAR')" id="gran-YEAR" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 cursor-pointer">Year</button>
-          </div>
-        </div>
-
-        <!-- Start Date & Columns -->
-        <div class="flex items-center gap-2">
-          <label for="anchorDateInput" class="text-xs font-semibold text-slate-600">Start:</label>
-          <input type="date" id="anchorDateInput" onchange="handleAnchorDateChange(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-mono text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
-          <select id="periodCountSelect" onchange="handlePeriodCountChange(this.value)" aria-label="Number of periods" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
-            <option value="6">6 Periods</option>
-            <option value="12" selected>12 Periods</option>
-            <option value="14">14 Periods</option>
-            <option value="24">24 Periods</option>
-            <option value="36">36 Periods</option>
-            <option value="48">48 Periods</option>
-            <option value="60">60 Periods</option>
-          </select>
-        </div>
-
-        <!-- Liquidity Rule Selector -->
-        <div class="flex items-center gap-1.5">
-          <span class="text-xs font-semibold text-slate-600">OpEx Funding Pool:</span>
-          <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-            <button onclick="setLiquidityMode('BROUGHT_FORWARD_ONLY')" id="mode-BROUGHT_FORWARD_ONLY" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 cursor-pointer" title="Block OpEx if it exceeds Opening Balance brought forward">
-              Brought Forward Only
-            </button>
-            <button onclick="setLiquidityMode('OPEN_PLUS_REALISED')" id="mode-OPEN_PLUS_REALISED" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 text-white shadow-sm cursor-pointer" title="Allow OpEx up to Opening Balance + Current Period Cash-Ins">
-              Opening + Realised Cash-Ins
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right: Data Management Actions -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="toggleShowZeros()" id="toggleZerosBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition cursor-pointer" title="Toggle display of zero values across the spreadsheet">
-          Show Zeros: On
+    <div class="px-3 pt-4">
+      <label for="projectSwitcherSelect" class="block px-1 mb-1.5 text-2xs font-semibold uppercase tracking-wider text-zinc-400">Project</label>
+      <div class="flex gap-1.5">
+        <select id="projectSwitcherSelect" onchange="switchProject(this.value)" class="field field-sm flex-1 min-w-0 font-medium"></select>
+        <button type="button" onclick="openProjectModal()" class="btn btn-secondary btn-sm btn-icon" title="Manage projects" aria-label="Manage projects">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </button>
+      </div>
+    </div>
+
+    <nav id="sidebarNav" class="flex-1 overflow-y-auto px-3 pb-4 scroll-thin" aria-label="Main">
+      <div class="nav-group">Overview</div>
+      <button type="button" class="nav-item" data-nav="dashboard" onclick="navigate('dashboard')">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h5v7H4V5zm10-1h5a1 1 0 011 1v4h-6V4zM4 15h6v5H5a1 1 0 01-1-1v-4zm10-2h6v6a1 1 0 01-1 1h-5v-7z"/></svg>
+        Dashboard
+      </button>
+
+      <div class="nav-group">Cashflow</div>
+      <button type="button" class="nav-item" data-nav="register" onclick="openTxRegisterModal()">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        Transactions
+        <span id="navRegisterCount" class="nav-count"></span>
+      </button>
+      <button type="button" class="nav-item" data-nav="arap" onclick="openARAPModal('DEBTOR')">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+        Debtors &amp; creditors
+      </button>
+      <button type="button" class="nav-item" data-nav="assets" onclick="openAssetModal()">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+        Fixed assets
+      </button>
+
+      <div class="nav-group">Analysis</div>
+      <button type="button" class="nav-item" data-nav="reports" onclick="openReportsModal('CASH_BANK')">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        Reports
+      </button>
+
+      <div class="nav-group">Setup</div>
+      <button type="button" class="nav-item" data-nav="accounts" onclick="openCOAModal()">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h10M4 18h10"/></svg>
+        Chart of accounts
+      </button>
+      <button type="button" class="nav-item" data-nav="projects" onclick="openProjectModal()">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+        Projects
+      </button>
+      <button type="button" class="nav-item" data-nav="settings" onclick="openSettingsModal('COMPANY')">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Settings
+      </button>
+      <button type="button" class="nav-item" data-nav="staff" onclick="openSettingsModal('STAFF')">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        Staff &amp; roles
+      </button>
+      <button type="button" class="nav-item" data-nav="data" onclick="openBackupModal()">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7c0-1.657 3.582-3 8-3s8 1.343 8 3-3.582 3-8 3-8-1.343-8-3zm0 0v10c0 1.657 3.582 3 8 3s8-1.343 8-3V7M4 12c0 1.657 3.582 3 8 3s8-1.343 8-3"/></svg>
+        Data &amp; backup
+      </button>
+    </nav>
+
+    <div class="shrink-0 border-t border-zinc-200 p-3 space-y-2">
+      <div id="userChip" class="hidden items-center gap-2.5 rounded-lg px-2 py-1.5">
+        <div class="w-8 h-8 rounded-full bg-zinc-200 text-zinc-700 text-xs font-semibold flex items-center justify-center shrink-0" id="userChipAvatar" aria-hidden="true">?</div>
+        <div class="min-w-0 leading-tight">
+          <div id="userChipName" class="text-sm2 font-medium text-zinc-900 truncate"></div>
+          <div id="userChipRole" class="text-2xs text-zinc-500 truncate"></div>
+        </div>
+        <button type="button" onclick="lockApp()" class="btn btn-ghost btn-sm ml-auto" title="Lock the app and return to sign-in">Lock</button>
+      </div>
+      <button type="button" onclick="openShortcutsDialog()" class="w-full flex items-center justify-between px-2 py-1 text-2xs text-zinc-500 hover:text-zinc-900 rounded-md cursor-pointer">
+        <span>Keyboard shortcuts</span><span class="kbd">?</span>
+      </button>
+    </div>
+  </aside>
+  <div id="sidebarBackdrop" class="hidden fixed inset-0 z-30 bg-zinc-950/40 lg:hidden" onclick="closeMobileNav()"></div>
+
+  <!-- ===================================================================== -->
+  <!-- CONTENT                                                               -->
+  <!-- ===================================================================== -->
+  <div class="lg:pl-64 min-h-screen flex flex-col">
+    <header class="sticky top-0 z-20 h-16 shrink-0 bg-canvas/85 backdrop-blur border-b border-zinc-200">
+      <div class="h-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-3">
+        <button type="button" id="mobileNavBtn" onclick="openMobileNav()" class="btn btn-ghost btn-icon lg:hidden" aria-label="Open navigation" aria-controls="appSidebar" aria-expanded="false">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <nav aria-label="Breadcrumb" class="min-w-0 flex items-center gap-2 text-sm2">
+          <span id="crumbProject" class="hidden sm:inline text-zinc-500 truncate max-w-[220px]"></span>
+          <svg class="hidden sm:inline w-3.5 h-3.5 text-zinc-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          <span id="crumbPage" class="font-medium text-zinc-900 truncate">Dashboard</span>
+        </nav>
+        <div class="ml-auto flex items-center gap-2">
+          <button type="button" id="diskStatusChip" class="hidden"></button>
+          <div class="relative" id="newEntryMenuWrap">
+            <button type="button" id="newEntryBtn" onclick="toggleNewEntryMenu(event)" class="btn btn-primary" aria-haspopup="menu" aria-expanded="false" aria-controls="newEntryMenu">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              <span class="hidden sm:inline">New entry</span>
+            </button>
+            <div id="newEntryMenu" role="menu" aria-labelledby="newEntryBtn" class="hidden menu right-0 mt-2 w-72">
+              <button type="button" role="menuitem" class="menu-item" onclick="closeNewEntryMenu(); openTransactionModal('IN')">
+                <span class="dot bg-emerald-500 mt-1.5 self-start"></span>
+                <span class="flex-1"><span class="font-medium text-zinc-900">Cash-in receipt</span><small>Revenue or other money received</small></span>
+                <span class="kbd">I</span>
+              </button>
+              <button type="button" role="menuitem" class="menu-item" onclick="closeNewEntryMenu(); openTransactionModal('OUT')">
+                <span class="dot bg-rose-500 mt-1.5 self-start"></span>
+                <span class="flex-1"><span class="font-medium text-zinc-900">Operating expense</span><small>Day-to-day OpEx payment</small></span>
+                <span class="kbd">O</span>
+              </button>
+              <button type="button" role="menuitem" class="menu-item" onclick="closeNewEntryMenu(); openTransactionModal('CAPEX')">
+                <span class="dot bg-amber-500 mt-1.5 self-start"></span>
+                <span class="flex-1"><span class="font-medium text-zinc-900">Capital expense</span><small>CAPEX — equipment, vehicles, property</small></span>
+                <span class="kbd">C</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" tabindex="-1" class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 focus:outline-none">
+      <div id="globalBanners" class="space-y-3 empty:hidden mb-5">
+        <div id="overdraftBanner" role="alert" class="hidden callout callout-danger">
+          <svg class="w-5 h-5 shrink-0 mt-0.5 text-red-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold">Overdraft blocked</div>
+            <p id="overdraftBannerMsg" class="mt-0.5 text-red-800"></p>
+          </div>
+          <button type="button" onclick="dismissOverdraftBanner()" class="btn btn-secondary btn-sm shrink-0">Dismiss</button>
+        </div>
+        <div id="diskFileBanner" role="status" class="hidden callout callout-warn items-center justify-between"></div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- PAGE: DASHBOARD                                                     -->
+      <!-- =================================================================== -->
+      <section id="pageDashboard" class="page" aria-labelledby="pageDashboardTitle">
+        <div class="page-header">
+          <div>
+            <h1 id="pageDashboardTitle" class="page-title" tabindex="-1">Dashboard</h1>
+            <p class="page-desc">Projected cashflow, actual cash and commitments for <span id="activeProjectBadge" class="text-zinc-700 font-medium">this project</span>.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" onclick="toggleShowZeros()" id="toggleZerosBtn" class="btn btn-secondary btn-sm" aria-pressed="true">Zeros shown</button>
+            <button type="button" onclick="exportCSV()" class="btn btn-secondary btn-sm">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Export CSV
+            </button>
+            <button type="button" onclick="clearAllFigures()" class="btn btn-danger btn-sm">Clear figures</button>
+          </div>
+        </div>
+
+        <div id="lowCashBanner" role="status" class="hidden callout callout-warn"></div>
+
+        <!-- Projection summary -->
+        <section aria-labelledby="kpiProjectionHeading">
+          <h2 id="kpiProjectionHeading" class="section-title mb-2.5">Projection</h2>
+          <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+            <div class="stat"><div class="stat-label">Opening cash</div><div id="kpiOpeningCash" class="stat-value">$0.00</div></div>
+            <div class="stat"><div class="stat-label flex items-center gap-1.5"><span class="dot bg-emerald-500"></span>Cash-ins</div><div id="kpiTotalIn" class="stat-value">$0.00</div></div>
+            <div class="stat"><div class="stat-label flex items-center gap-1.5"><span class="dot bg-rose-500"></span>Operating costs</div><div id="kpiTotalOut" class="stat-value">$0.00</div></div>
+            <div class="stat"><div class="stat-label flex items-center gap-1.5"><span class="dot bg-amber-500"></span>Capital spend</div><div id="kpiTotalCapex" class="stat-value">$0.00</div></div>
+            <div class="stat"><div class="stat-label">Projected closing</div><div id="kpiClosingCash" class="stat-value">$0.00</div></div>
+            <div class="stat"><div class="stat-label">Lowest point</div><div id="kpiLowestCash" class="stat-value text-base">$0.00</div></div>
+          </div>
+        </section>
+
+        <!-- Cash position -->
+        <section aria-labelledby="kpiPositionHeading">
+          <h2 id="kpiPositionHeading" class="section-title mb-2.5">Cash position today</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
+            <div class="stat" title="Opening balance plus settled receipts minus settled payments">
+              <div class="stat-label">Actual cash (settled)</div>
+              <div id="kpiActualCash" class="stat-value">$0.00</div>
+              <div id="kpiActualCashSub" class="stat-sub"></div>
+            </div>
+            <div class="stat" title="Outstanding balance of approved, due and partially settled payments">
+              <div class="stat-label">Approved commitments</div>
+              <div id="kpiCommitments" class="stat-value">$0.00</div>
+              <div id="kpiCommitmentsSub" class="stat-sub"></div>
+            </div>
+            <div class="stat" title="Actual cash minus approved commitments">
+              <div class="stat-label">Available cash</div>
+              <div id="kpiAvailableCash" class="stat-value">$0.00</div>
+              <div class="stat-sub">Actual cash − approved commitments</div>
+            </div>
+            <button type="button" onclick="openARAPModal('DEBTOR')" class="stat text-left hover:border-zinc-300 hover:shadow-sm transition cursor-pointer">
+              <div class="stat-label flex items-center justify-between">Owed to you <span class="text-zinc-400" aria-hidden="true">→</span></div>
+              <div id="kpiOpenDebtors" class="stat-value">$0.00</div>
+              <div class="stat-sub">Open debtors (AR)</div>
+            </button>
+            <button type="button" onclick="openARAPModal('CREDITOR')" class="stat text-left hover:border-zinc-300 hover:shadow-sm transition cursor-pointer">
+              <div class="stat-label flex items-center justify-between">You owe <span class="text-zinc-400" aria-hidden="true">→</span></div>
+              <div id="kpiOpenCreditors" class="stat-value">$0.00</div>
+              <div class="stat-sub">Open creditors (AP)</div>
+            </button>
+          </div>
+          <button type="button" onclick="openTxRegisterModal()" class="mt-3 w-full card px-4 py-3 flex items-center justify-between gap-3 text-left hover:border-zinc-300 transition cursor-pointer">
+            <span class="flex items-center gap-3 min-w-0">
+              <span class="w-8 h-8 rounded-lg bg-zinc-100 flex items-center justify-center shrink-0" aria-hidden="true">
+                <svg class="w-4 h-4 text-zinc-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+              </span>
+              <span class="min-w-0">
+                <span class="block text-sm2 font-medium text-zinc-900">Transactions — approve, settle &amp; audit</span>
+                <span id="kpiRegisterSub" class="block text-2xs text-zinc-500 truncate"></span>
+              </span>
+            </span>
+            <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </section>
+
+        <!-- Projection grid -->
+        <section class="card overflow-hidden" aria-labelledby="gridHeading">
+          <div class="card-header">
+            <div>
+              <h2 id="gridHeading" class="card-title">Cashflow projection</h2>
+              <p class="card-subtitle">Click an opening balance or a sub-account cell to edit. Hover a cell with entries for notes and rating.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="activeCurrencySelect" class="text-xs text-zinc-500">Currency</label>
+              <select id="activeCurrencySelect" onchange="changeProjectCurrency(state.activeProjectId, this.value)" title="Display currency for this project (figures are not converted)" class="field field-sm w-auto font-mono"></select>
+            </div>
+          </div>
+          <div class="px-4 sm:px-5 py-3 border-b border-zinc-200 bg-zinc-50/60 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div class="flex items-center gap-2" role="group" aria-label="Period length">
+              <span class="text-xs text-zinc-500">Period</span>
+              <div class="segmented">
+                <button type="button" onclick="setGranularity('DAY')" id="gran-DAY" class="seg-btn" aria-pressed="false">Day</button>
+                <button type="button" onclick="setGranularity('WEEK')" id="gran-WEEK" class="seg-btn" aria-pressed="false">Week</button>
+                <button type="button" onclick="setGranularity('MONTH')" id="gran-MONTH" class="seg-btn" aria-pressed="true">Month</button>
+                <button type="button" onclick="setGranularity('YEAR')" id="gran-YEAR" class="seg-btn" aria-pressed="false">Year</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="anchorDateInput" class="text-xs text-zinc-500">From</label>
+              <input type="date" id="anchorDateInput" onchange="handleAnchorDateChange(this.value)" class="field field-sm w-auto font-mono" />
+              <label for="periodCountSelect" class="sr-only">Number of periods</label>
+              <select id="periodCountSelect" onchange="handlePeriodCountChange(this.value)" class="field field-sm w-auto">
+                <option value="6">6 periods</option>
+                <option value="12" selected>12 periods</option>
+                <option value="14">14 periods</option>
+                <option value="24">24 periods</option>
+                <option value="36">36 periods</option>
+                <option value="48">48 periods</option>
+                <option value="60">60 periods</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2" role="group" aria-label="Operating expense funding rule">
+              <span class="text-xs text-zinc-500">OpEx funded by</span>
+              <div class="segmented">
+                <button type="button" onclick="setLiquidityMode('BROUGHT_FORWARD_ONLY')" id="mode-BROUGHT_FORWARD_ONLY" class="seg-btn" aria-pressed="false" title="Block OpEx if it exceeds the opening balance brought forward">Opening only</button>
+                <button type="button" onclick="setLiquidityMode('OPEN_PLUS_REALISED')" id="mode-OPEN_PLUS_REALISED" class="seg-btn" aria-pressed="true" title="Allow OpEx up to opening balance plus this period's cash-ins">Opening + cash-ins</button>
+              </div>
+            </div>
+          </div>
+          <div class="overflow-auto max-h-[70vh] scroll-thin">
+            <table class="w-full border-collapse text-left">
+              <caption class="sr-only">Cashflow projection by account and period</caption>
+              <thead id="gridTableHead" class="sticky top-0 z-20"></thead>
+              <tbody id="gridTableBody"></tbody>
+            </table>
+          </div>
+        </section>
         <input type="file" id="sqliteImportInput" accept=".sqlite,.db,.sqlite3" class="hidden" onchange="handleImportSQLiteFile(event)" />
-        <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition cursor-pointer" title="Download active project spreadsheet as CSV">
-          Export CSV
-        </button>
-        <button onclick="clearAllFigures()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 bg-rose-50/60 hover:bg-rose-100/80 border border-rose-200 transition cursor-pointer" title="Zero out all period entries for the active project">
-          Clear Figures
-        </button>
-      </div>
-    </section>
+      </section>
 
-    <!-- LIVE INTERACTIVE CASHFLOW SPREADSHEET -->
-    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <span>Click any <strong>Opening Balance</strong> (Period 1) or Level-2 cell to edit amounts. Hover over any cell with entries to view/edit <strong>notes &amp; task rating</strong>.</span>
-        <span class="inline-flex items-center gap-2">
-            <span id="activeProjectBadge" class="font-mono text-[11px] text-slate-500">Project: Default • USD ($)</span>
-            <label for="activeCurrencySelect" class="sr-only">Project currency</label>
-            <select id="activeCurrencySelect" onchange="changeProjectCurrency(state.activeProjectId, this.value)" title="Display currency for this project (figures are not converted)" class="px-2 py-1 rounded-md border border-slate-300 text-[11px] font-mono bg-white cursor-pointer"></select>
-          </span>
-      </div>
-      <div class="overflow-x-auto max-h-[65vh]">
-        <table class="w-full border-collapse text-left">
-          <thead id="gridTableHead" class="sticky top-0 z-20"></thead>
-          <tbody id="gridTableBody"></tbody>
-        </table>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 1: 2-LEVEL CHART OF ACCOUNTS (COA) MANAGER                      -->
-  <!-- ===================================================================== -->
-  <div id="coaModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-bold">2-Level Chart of Accounts (COA)</h3>
-          <p class="text-xs text-slate-400">Create Level-1 Parent Groups (Categories) and Level-2 Sub-Accounts for the active project</p>
-        </div>
-        <button onclick="closeCOAModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-6 space-y-6">
-        <form onsubmit="handleCOASubmit(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-          <input type="hidden" id="coaEditId" />
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Level</label>
-            <select id="coaLevel" onchange="updateCOAParentOptions()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white">
-              <option value="2">Level 2 (Sub-Account)</option>
-              <option value="1">Level 1 (Parent Group)</option>
-            </select>
-          </div>
-          <div class="sm:col-span-2">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Flow Type</label>
-            <select id="coaType" onchange="updateCOAParentOptions()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
-              <option value="IN">Cash-In (Revenue)</option>
-              <option value="OUT">OpEx (Operating Out)</option>
-              <option value="CAPEX">CAPEX (Capital Out)</option>
-            </select>
-          </div>
-          <div id="coaParentWrapper" class="sm:col-span-3">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Parent Group (Level 1)</label>
-            <select id="coaParentId" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"></select>
-          </div>
-          <div class="sm:col-span-1">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Code</label>
-            <input type="text" id="coaCode" required placeholder="4010" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
-          </div>
-          <div id="coaNameWrapper" class="sm:col-span-2">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Account Name</label>
-            <input type="text" id="coaName" required placeholder="e.g., SaaS Revenue" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
-          </div>
-          <div class="sm:col-span-2 flex gap-1.5">
-            <button type="submit" class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer">Save</button>
-            <button type="button" onclick="resetCOAForm()" class="px-2.5 py-2 rounded-lg text-xs font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 transition cursor-pointer">Clear</button>
-          </div>
-        </form>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- =================================================================== -->
+      <!-- PAGE: DEBTORS & CREDITORS                                           -->
+      <!-- =================================================================== -->
+      <section id="arapModal" class="hidden page" aria-labelledby="pageArapTitle">
+        <div class="page-header">
           <div>
-            <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-2">Cash-In Hierarchy (L1 &rarr; L2)</h4>
-            <div id="coaInList" class="space-y-2.5"></div>
+            <h1 id="pageArapTitle" class="page-title" tabindex="-1">Debtors &amp; creditors</h1>
+            <p class="page-desc">Track open invoices and bills, and project expected receipts and payments into the cashflow.</p>
           </div>
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-wider text-rose-700 mb-2">OpEx Hierarchy (L1 &rarr; L2)</h4>
-            <div id="coaOutList" class="space-y-2.5"></div>
-          </div>
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-2">CAPEX Hierarchy (L1 &rarr; L2)</h4>
-            <div id="coaCapexList" class="space-y-2.5"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 2: RECORD RECEIPT (CASH-IN) OR EXPENSE (CASH-OUT)               -->
-  <!-- ===================================================================== -->
-  <div id="transactionModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 id="txModalTitle" class="text-base font-bold">Record Entry</h3>
-          <p class="text-xs text-slate-400">Add one-off or recurring figures, with a lifecycle status</p>
-        </div>
-        <button onclick="closeTransactionModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <form onsubmit="handleTransactionSubmit(event)" class="p-6 space-y-4">
-        <input type="hidden" id="txType" value="IN" />
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Ledger Sub-Account (Level 2 COA)</label>
-          <select id="txAccountSelect" required onchange="runExpensePreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"></select>
+          <dl class="flex flex-wrap gap-2">
+            <div class="card px-3.5 py-2"><dt class="text-2xs text-zinc-500">Owed to you</dt><dd id="arapTotalDebtorsBadge" class="font-mono text-sm font-semibold tabular">$0.00</dd></div>
+            <div class="card px-3.5 py-2"><dt class="text-2xs text-zinc-500">You owe</dt><dd id="arapTotalCreditorsBadge" class="font-mono text-sm font-semibold tabular">$0.00</dd></div>
+          </dl>
         </div>
 
-        <div>
-          <label id="txPartyLabel" for="txPartyName" class="block text-xs font-semibold text-slate-700 mb-1">Customer / Supplier (Select or Type New)</label>
-          <input type="text" id="txPartyName" list="txPartyDatalist" placeholder="Select existing or type new customer / supplier..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
-          <datalist id="txPartyDatalist"></datalist>
+        <div class="tabs" role="tablist" aria-label="Ledger">
+          <button type="button" role="tab" onclick="switchARAPTab('DEBTOR')" id="arap-tab-DEBTOR" class="tab" aria-selected="true">Debtors <span class="text-zinc-400 font-normal">· receivables</span></button>
+          <button type="button" role="tab" onclick="switchARAPTab('CREDITOR')" id="arap-tab-CREDITOR" class="tab" aria-selected="false">Creditors <span class="text-zinc-400 font-normal">· payables</span></button>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Amount (<span data-currency-label>USD</span>)</label>
-            <input type="number" id="txAmount" step="0.01" min="0.01" required oninput="runExpensePreFlightCheck()" placeholder="0.00" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Start / Effective Date</label>
-            <input type="date" id="txDate" required onchange="runExpensePreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
-          </div>
-        </div>
-
-        <div>
-          <label for="txStatus" class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
-          <select id="txStatus" onchange="runExpensePreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
-            <option value="DRAFT">Draft (not counted anywhere yet)</option>
-            <option value="FORECAST" selected>Forecast (projected cashflow only)</option>
-            <option value="PENDING_APPROVAL">Pending Approval (not counted until approved)</option>
-            <option value="APPROVED">Approved (committed, projected)</option>
-            <option value="SETTLED">Settled (cash already received / paid)</option>
-          </select>
-          <p id="txStatusHint" class="mt-1 text-[11px] text-slate-500"></p>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Schedule / Recurrence</label>
-          <select id="txRecurrence" onchange="runExpensePreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
-            <option value="ONCE">One-time in matching period</option>
-            <option value="ALL_FROM_DATE">Repeat across every subsequent period in view</option>
-          </select>
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Description / Memo</label>
-          <input type="text" id="txNote" placeholder="Optional reference or vendor/client note" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
-        </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Task / Priority Rating</label>
-          <select id="txRating" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
-            <option value="0">Unrated</option>
-            <option value="1">★☆☆☆☆ (1 - Low / Optional)</option>
-            <option value="2">★★☆☆☆ (2 - Routine)</option>
-            <option value="3" selected>★★★☆☆ (3 - Standard)</option>
-            <option value="4">★★★★☆ (4 - High Priority)</option>
-            <option value="5">★★★★★ (5 - Critical / Essential)</option>
-          </select>
-        </div>
-
-        <!-- Real-Time Pre-Flight Overdraft Check -->
-        <div id="txPreflightBox" class="hidden"></div>
-
-        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
-          <button type="button" onclick="closeTransactionModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancel</button>
-          <button type="submit" id="txSubmitBtn" class="px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm transition cursor-pointer">
-            Record Entry
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 5: DEBTORS (RECEIVABLES) & CREDITORS (PAYABLES) LEDGER          -->
-  <!-- ===================================================================== -->
-  <div id="arapModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base font-bold">Debtors (Receivables) &amp; Creditors (Payables) Ledger</h3>
-          <p class="text-xs text-slate-400">Track open invoices/bills and project scheduled receipts or payments directly into your cashflow</p>
-        </div>
-        <button onclick="closeARAPModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Sub-Navigation & Summary Strip -->
-      <div class="px-6 py-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex rounded-lg bg-slate-200/80 p-1">
-          <button type="button" onclick="switchARAPTab('DEBTOR')" id="arap-tab-DEBTOR" class="px-4 py-1.5 rounded-md text-xs font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
-            Debtors (Accounts Receivable)
-          </button>
-          <button type="button" onclick="switchARAPTab('CREDITOR')" id="arap-tab-CREDITOR" class="px-4 py-1.5 rounded-md text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer">
-            Creditors (Accounts Payable)
-          </button>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-4 text-xs">
-          <div>
-            <span class="text-slate-500">Outstanding Debtors:</span>
-            <span id="arapTotalDebtorsBadge" class="font-mono font-bold text-indigo-700 ml-1">$0.00</span>
-          </div>
-          <div>
-            <span class="text-slate-500">Outstanding Creditors:</span>
-            <span id="arapTotalCreditorsBadge" class="font-mono font-bold text-purple-700 ml-1">$0.00</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-6 space-y-5">
-        <!-- Create / Edit Debtor or Creditor Item Form -->
-        <form onsubmit="handleARAPSubmit(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+        <form onsubmit="handleARAPSubmit(event)" class="card card-pad space-y-4">
           <input type="hidden" id="arapEditId" />
-          <div class="flex items-center justify-between">
-            <span id="arapFormHeading" class="text-xs font-bold uppercase tracking-wider text-indigo-700">Add Debtor Invoice (Expected Receipt)</span>
-            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
-              <input type="checkbox" id="arapAutoProjectCheck" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-              <span>Project expected settlement into cashflow on Expected Cash Date</span>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="arapFormHeading" class="card-title">Add debtor invoice</h2>
+            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 cursor-pointer">
+              <input type="checkbox" id="arapAutoProjectCheck" checked class="check" />
+              Project the expected settlement into the cashflow
             </label>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-            <div class="sm:col-span-3">
-              <label id="arapPartyLabel" for="arapPartyName" class="block text-xs font-semibold text-slate-700 mb-1">Customer / Debtor (Select or Type New)</label>
-              <input type="text" id="arapPartyName" list="arapPartyDatalist" required placeholder="Select or type name..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-3">
+              <label id="arapPartyLabel" for="arapPartyName" class="label">Customer</label>
+              <input type="text" id="arapPartyName" list="arapPartyDatalist" required placeholder="Select or type a name" class="field" />
               <datalist id="arapPartyDatalist"></datalist>
             </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Invoice / Ref #</label>
-              <input type="text" id="arapReference" placeholder="INV-1042" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-2">
+              <label for="arapReference" class="label">Invoice / reference</label>
+              <input type="text" id="arapReference" placeholder="INV-1042" class="field font-mono" />
             </div>
-            <div class="sm:col-span-3">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Linked COA Sub-Account</label>
-              <select id="arapAccountSelect" required onchange="runARAPPreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"></select>
+            <div class="lg:col-span-3">
+              <label for="arapAccountSelect" class="label">Account</label>
+              <select id="arapAccountSelect" required onchange="runARAPPreFlightCheck()" class="field"></select>
             </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Total Amount (<span data-currency-label>USD</span>)</label>
-              <input type="number" id="arapTotalAmount" step="0.01" min="0.01" required oninput="runARAPPreFlightCheck()" placeholder="0.00" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-2">
+              <label for="arapTotalAmount" class="label">Amount (<span data-currency-label>USD</span>)</label>
+              <input type="number" id="arapTotalAmount" step="0.01" min="0.01" required oninput="runARAPPreFlightCheck()" placeholder="0.00" class="field font-mono text-right" />
             </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Expected Cash Date</label>
-              <input type="date" id="arapExpectedDate" required onchange="runARAPPreFlightCheck()" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-2">
+              <label for="arapExpectedDate" class="label">Expected cash date</label>
+              <input type="date" id="arapExpectedDate" required onchange="runARAPPreFlightCheck()" class="field font-mono" />
             </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-            <div class="sm:col-span-3">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Due Date</label>
-              <input type="date" id="arapDueDate" required class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-3">
+              <label for="arapDueDate" class="label">Due date</label>
+              <input type="date" id="arapDueDate" required class="field font-mono" />
             </div>
-            <div class="sm:col-span-6">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Notes / Terms</label>
-              <input type="text" id="arapNotes" placeholder="e.g., Net 30 days, milestone payment" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+            <div class="sm:col-span-2 lg:col-span-6">
+              <label for="arapNotes" class="label">Notes / terms</label>
+              <input type="text" id="arapNotes" placeholder="e.g. Net 30 days, milestone payment" class="field" />
             </div>
-            <div class="sm:col-span-3 flex gap-1.5">
-              <button type="submit" id="arapSubmitBtn" class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">
-                Save Debtor
-              </button>
-              <button type="button" onclick="resetARAPForm()" class="px-3 py-2 rounded-lg text-xs font-medium bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 transition cursor-pointer">
-                Clear
-              </button>
+            <div class="sm:col-span-2 lg:col-span-3 flex items-end gap-2">
+              <button type="submit" id="arapSubmitBtn" class="btn btn-primary flex-1">Save debtor</button>
+              <button type="button" onclick="resetARAPForm()" class="btn btn-secondary">Clear</button>
             </div>
           </div>
-
           <div id="arapPreflightBox" class="hidden"></div>
         </form>
 
-        <!-- Settlement / Payment Projection Drawer (Inline when user clicks "Project / Settle") -->
-        <div id="arapSettlePanel" class="hidden p-4 rounded-xl bg-amber-50/90 border border-amber-300 space-y-3">
-          <div class="flex items-center justify-between">
+        <div id="arapSettlePanel" class="hidden card card-pad space-y-4 ring-2 ring-zinc-900/5">
+          <div class="flex items-start justify-between gap-3">
             <div>
-              <h4 id="arapSettleTitle" class="text-xs font-bold uppercase tracking-wider text-amber-900">Record / Project Settlement</h4>
-              <p id="arapSettleSubtitle" class="text-xs text-amber-800 mt-0.5"></p>
+              <h2 id="arapSettleTitle" class="card-title">Record or project settlement</h2>
+              <p id="arapSettleSubtitle" class="card-subtitle"></p>
             </div>
-            <button type="button" onclick="closeARAPSettlePanel()" class="text-xs font-semibold text-amber-800 hover:text-amber-950 px-2 py-1 rounded bg-amber-100 cursor-pointer">Close</button>
+            <button type="button" onclick="closeARAPSettlePanel()" class="btn btn-ghost btn-sm">Close</button>
           </div>
-
-          <form onsubmit="handleARAPSettleSubmit(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <form onsubmit="handleARAPSettleSubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
             <input type="hidden" id="settleItemId" />
-            <div class="sm:col-span-3">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Settlement Amount (<span data-currency-label>USD</span>)</label>
-              <input type="number" id="settleAmount" step="0.01" min="0.01" required oninput="runSettlePreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-3">
+              <label for="settleAmount" class="label">Amount (<span data-currency-label>USD</span>)</label>
+              <input type="number" id="settleAmount" step="0.01" min="0.01" required oninput="runSettlePreFlightCheck()" class="field font-mono text-right" />
             </div>
-            <div class="sm:col-span-3">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Cashflow Date</label>
-              <input type="date" id="settleDate" required onchange="runSettlePreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-3">
+              <label for="settleDate" class="label">Cashflow date</label>
+              <input type="date" id="settleDate" required onchange="runSettlePreFlightCheck()" class="field font-mono" />
             </div>
-            <div class="sm:col-span-3">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Action Type</label>
-              <select id="settleActionMode" onchange="runSettlePreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
-                <option value="SETTLE_AND_POST">Mark Paid &amp; Post to Cashflow</option>
-                <option value="PROJECT_SCHEDULE">Update Scheduled Cashflow Date/Amt</option>
+            <div class="lg:col-span-3">
+              <label for="settleActionMode" class="label">Action</label>
+              <select id="settleActionMode" onchange="runSettlePreFlightCheck()" class="field">
+                <option value="SETTLE_AND_POST">Mark paid and post to cashflow</option>
+                <option value="PROJECT_SCHEDULE">Update the scheduled date / amount</option>
               </select>
             </div>
-            <div class="sm:col-span-3">
-              <button type="submit" id="settleSubmitBtn" class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer">
-                Apply to Cashflow
-              </button>
+            <div class="lg:col-span-3">
+              <button type="submit" id="settleSubmitBtn" class="btn btn-primary w-full">Apply to cashflow</button>
             </div>
           </form>
           <div id="settlePreflightBox" class="hidden"></div>
         </div>
 
-        <!-- Ledger Table -->
-        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead class="bg-slate-900 text-white">
+        <div class="card overflow-hidden">
+          <div class="overflow-x-auto scroll-thin">
+            <table class="data-table">
+              <thead>
                 <tr>
-                  <th class="px-3.5 py-2.5 font-semibold">Party &amp; Ref</th>
-                  <th class="px-3.5 py-2.5 font-semibold">COA Account</th>
-                  <th class="px-3.5 py-2.5 font-semibold">Due Date</th>
-                  <th class="px-3.5 py-2.5 font-semibold">Expected Cash Date</th>
-                  <th class="px-3.5 py-2.5 text-right font-semibold">Total</th>
-                  <th class="px-3.5 py-2.5 text-right font-semibold">Settled</th>
-                  <th class="px-3.5 py-2.5 text-right font-semibold">Balance</th>
-                  <th class="px-3.5 py-2.5 text-center font-semibold">Cashflow Sync</th>
-                  <th class="px-3.5 py-2.5 text-right font-semibold">Actions</th>
+                  <th scope="col">Party &amp; ref</th>
+                  <th scope="col">Account</th>
+                  <th scope="col">Due</th>
+                  <th scope="col">Expected</th>
+                  <th scope="col" class="text-right">Total</th>
+                  <th scope="col" class="text-right">Settled</th>
+                  <th scope="col" class="text-right">Balance</th>
+                  <th scope="col" class="text-center">Cashflow</th>
+                  <th scope="col" class="text-right"><span class="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody id="arapTableBody" class="divide-y divide-slate-100"></tbody>
+              <tbody id="arapTableBody"></tbody>
             </table>
           </div>
         </div>
-      </div>
-    </div>
-  </div>
+      </section>
 
-  <!-- DISK FILE CONFLICT CHOOSER -->
-  <div id="diskConflictModal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-      <div class="px-6 py-4 bg-amber-500 text-slate-900">
-        <h3 class="text-base font-bold">Which copy do you want to keep?</h3>
-        <p class="text-xs text-slate-900/75">Saving to the data file is paused until you choose</p>
-      </div>
-      <div id="diskConflictBody" class="p-6 space-y-4"></div>
-      <div class="px-6 pb-6 flex flex-col sm:flex-row gap-2 sm:justify-end">
-        <button type="button" onclick="resolveDiskConflict('later')" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Decide later</button>
-        <button type="button" onclick="resolveDiskConflict('app')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 cursor-pointer">Keep the app's copy</button>
-        <button type="button" id="diskUseFileBtn" onclick="resolveDiskConflict('file')" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">Use the file on disk</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 3: BACKUP & RESTORE MANAGER                                     -->
-  <!-- ===================================================================== -->
-  <div id="backupModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-bold">Data Backup &amp; Restore</h3>
-          <p class="text-xs text-slate-400">Safeguard all your projects, 2-level COA structures, notes, and ratings</p>
-        </div>
-        <button onclick="closeBackupModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-900">Save to a File on This Computer</h4>
-          <p class="text-xs text-emerald-900/80 leading-relaxed">
-            Link a <code class="font-mono bg-white/80 px-1 py-0.5 rounded">.sqlite</code> file (for example in Documents). Every change is written to it straight away, so your data survives a power cut, a browser reset or cleared history. After restarting Chrome, click <b>Reconnect</b> once to resume saving.
-          </p>
-          <p id="diskStatusText" class="text-xs font-medium text-slate-600">Not linked. Data is saved in this browser only.</p>
-          <p id="diskUnsupportedNote" class="hidden text-xs text-amber-800">Your browser can't save to a file directly. Use the backup download below.</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" id="diskLinkBtn" onclick="linkDiskFile()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer">Create data file…</button>
-            <button type="button" id="diskOpenBtn" onclick="openDiskFile()" class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg text-xs font-semibold bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 transition cursor-pointer">Open existing data file…</button>
+      <!-- =================================================================== -->
+      <!-- PAGE: TRANSACTIONS (REGISTER)                                       -->
+      <!-- =================================================================== -->
+      <section id="txRegisterModal" class="hidden page" aria-labelledby="pageRegisterTitle">
+        <div class="page-header">
+          <div>
+            <h1 id="pageRegisterTitle" class="page-title" tabindex="-1">Transactions</h1>
+            <p class="page-desc">Move items through Draft → Forecast → Pending approval → Approved → Due → Settled, with a full audit trail.</p>
           </div>
-          <button type="button" id="diskUnlinkBtn" onclick="unlinkDiskFile()" class="hidden text-[11px] font-semibold text-slate-500 hover:text-rose-600 underline cursor-pointer">Stop saving to this file</button>
-          <p class="text-[11px] text-emerald-900/70">"Open existing data file" replaces the data currently in the app with the file's data.</p>
         </div>
 
-        <div class="p-4 rounded-xl bg-sky-50 border border-sky-200 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-sky-900">Create Full Backup</h4>
-            <span id="backupLastSavedText" class="text-[11px] font-mono text-sky-700">Auto-saved locally</span>
+        <div class="tabs" role="tablist" aria-label="Register views">
+          <button type="button" role="tab" id="regTab-ITEMS" onclick="switchRegisterTab('ITEMS')" class="tab" aria-selected="true">Transactions</button>
+          <button type="button" role="tab" id="regTab-AUDIT" onclick="switchRegisterTab('AUDIT')" class="tab" aria-selected="false">Audit log</button>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div id="regFilterBar" class="px-4 sm:px-5 py-3 border-b border-zinc-200 flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 min-w-[200px]">
+              <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>
+              <label for="regSearch" class="sr-only">Search transactions</label>
+              <input id="regSearch" type="search" oninput="renderTxRegister()" placeholder="Search reference, account or note…" class="field field-sm pl-8" />
+            </div>
+            <label for="regStatusFilter" class="sr-only">Filter by status</label>
+            <select id="regStatusFilter" onchange="renderTxRegister()" class="field field-sm w-auto"></select>
+            <label for="regTypeFilter" class="sr-only">Filter by type</label>
+            <select id="regTypeFilter" onchange="renderTxRegister()" class="field field-sm w-auto">
+              <option value="ALL">All types</option>
+              <option value="IN">Cash-ins</option>
+              <option value="OUT">Operating costs</option>
+              <option value="CAPEX">Capital spend</option>
+            </select>
+            <span id="regCellChip" class="hidden"></span>
           </div>
-          <p class="text-xs text-sky-800 leading-relaxed">
-            Download a complete snapshot file (<code class="font-mono bg-white/80 px-1 py-0.5 rounded">.sqlite</code>) containing all project datasets, charts of accounts, transaction notes, and task ratings.
-          </p>
-          <button type="button" onclick="exportSQLiteDB()" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition cursor-pointer">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            Download Full Backup File
-          </button>
+          <div id="regStatusSummary" class="px-4 sm:px-5 py-2.5 border-b border-zinc-200 flex flex-wrap gap-1.5"></div>
+          <div id="regActionPanel" class="hidden px-4 sm:px-5 py-4 border-b border-zinc-200 bg-zinc-50"></div>
+          <div id="regContent" class="overflow-auto max-h-[70vh] scroll-thin"></div>
         </div>
+      </section>
 
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Restore From Backup</h4>
-          <p class="text-xs text-slate-600 leading-relaxed">
-            Upload a previously downloaded LedgerFlow backup file to restore your projects and cashflow records.
-          </p>
-          <button type="button" onclick="document.getElementById('sqliteImportInput').click()" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 transition cursor-pointer">
-            <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-            </svg>
-            Select Backup File to Restore
-          </button>
-          <p id="backupFeedbackMsg" class="hidden text-xs font-medium"></p>
-        </div>
-
-        <div id="safetyCopyRow" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-900">Last replaced copy</div>
-            <div id="safetyCopyText" class="text-[11px] text-amber-900/80 truncate"></div>
+      <!-- =================================================================== -->
+      <!-- PAGE: DATA & BACKUP                                                 -->
+      <!-- =================================================================== -->
+      <section id="backupModal" class="hidden page" aria-labelledby="pageDataTitle">
+        <div class="page-header">
+          <div>
+            <h1 id="pageDataTitle" class="page-title" tabindex="-1">Data &amp; backup</h1>
+            <p class="page-desc">Keep your data safe on this computer, download backups, and restore from a backup file.</p>
           </div>
-          <button type="button" onclick="downloadSafetyCopy()" class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 cursor-pointer">Download</button>
+          <span id="backupLastSavedText" class="badge badge-neutral font-mono">Auto-saved locally</span>
         </div>
-      </div>
-    </div>
-  </div>
 
-
-  <!-- ===================================================================== -->
-  <!-- TRANSACTION REGISTER (LIFECYCLE, SETTLEMENT & AUDIT TRAIL)            -->
-  <!-- ===================================================================== -->
-  <div id="txRegisterModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base font-bold">Transaction Register</h3>
-          <p class="text-xs text-slate-400">Move items through Draft → Forecast → Pending Approval → Approved → Due → Settled, with a full audit trail</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="flex bg-slate-800 rounded-lg p-0.5">
-            <button type="button" id="regTab-ITEMS" onclick="switchRegisterTab('ITEMS')" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Transactions</button>
-            <button type="button" id="regTab-AUDIT" onclick="switchRegisterTab('AUDIT')" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Audit Log</button>
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+          <div class="card xl:col-span-2">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Save to a file on this computer</h2>
+                <p class="card-subtitle">Recommended. Every change is written to a <code class="font-mono">.sqlite</code> file straight away.</p>
+              </div>
+            </div>
+            <div class="card-pad space-y-4">
+              <p class="text-sm2 text-zinc-600 leading-relaxed">
+                Link a file (for example in Documents). Your data then survives a power cut, a browser reset or cleared history. After restarting Chrome, click <b class="font-medium text-zinc-900">Reconnect</b> once to resume saving.
+              </p>
+              <div class="callout callout-info items-center">
+                <span class="dot bg-zinc-400 shrink-0" aria-hidden="true"></span>
+                <p id="diskStatusText" class="text-xs font-medium text-zinc-600">Not linked. Data is saved in this browser only.</p>
+              </div>
+              <p id="diskUnsupportedNote" class="hidden callout callout-warn">Your browser can't save to a file directly. Use the backup download instead.</p>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="diskLinkBtn" onclick="linkDiskFile()" class="btn btn-primary">Create data file…</button>
+                <button type="button" id="diskOpenBtn" onclick="openDiskFile()" class="btn btn-secondary">Open existing data file…</button>
+                <button type="button" id="diskUnlinkBtn" onclick="unlinkDiskFile()" class="hidden btn btn-ghost">Stop saving to this file</button>
+              </div>
+              <p class="hint">"Open existing data file" replaces the data currently in the app with the file's data.</p>
+            </div>
           </div>
-          <button onclick="closeTxRegisterModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer" aria-label="Close">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+
+          <div class="space-y-4">
+            <div class="card card-pad space-y-3">
+              <h2 class="card-title">Download a backup</h2>
+              <p class="text-xs text-zinc-500 leading-relaxed">A complete <code class="font-mono">.sqlite</code> snapshot of every project, account, transaction, note and setting.</p>
+              <button type="button" onclick="exportSQLiteDB()" class="btn btn-secondary w-full">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                Download backup file
+              </button>
+            </div>
+            <div class="card card-pad space-y-3">
+              <h2 class="card-title">Restore from a backup</h2>
+              <p class="text-xs text-zinc-500 leading-relaxed">Replaces all data in the app — projects, staff and settings — with the backup's contents.</p>
+              <button type="button" onclick="document.getElementById('sqliteImportInput').click()" class="btn btn-secondary w-full">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                Choose backup file…
+              </button>
+              <p id="backupFeedbackMsg" class="hidden text-xs font-medium" role="status"></p>
+            </div>
+            <div id="safetyCopyRow" class="hidden card card-pad flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-zinc-900">Last replaced copy</div>
+                <div id="safetyCopyText" class="text-2xs text-zinc-500 truncate"></div>
+              </div>
+              <button type="button" onclick="downloadSafetyCopy()" class="btn btn-secondary btn-sm shrink-0">Download</button>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div id="regFilterBar" class="px-6 py-3 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2">
-        <select id="regStatusFilter" onchange="renderTxRegister()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" aria-label="Filter by status"></select>
-        <select id="regTypeFilter" onchange="renderTxRegister()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" aria-label="Filter by type">
-          <option value="ALL">All types</option>
-          <option value="IN">Cash-Ins</option>
-          <option value="OUT">OpEx</option>
-          <option value="CAPEX">CAPEX</option>
-        </select>
-        <input id="regSearch" type="search" oninput="renderTxRegister()" placeholder="Search ref, account or note…" class="flex-1 min-w-[180px] px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
-        <span id="regCellChip" class="hidden"></span>
-      </div>
-
-      <div id="regStatusSummary" class="px-6 py-2.5 border-b border-slate-200 flex flex-wrap gap-1.5"></div>
-
-      <div id="regActionPanel" class="hidden px-6 py-3 border-b border-indigo-200 bg-indigo-50/70"></div>
-
-      <div id="regContent" class="flex-1 overflow-auto"></div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- FIXED ASSETS REGISTER (COST, STRAIGHT-LINE DEPRECIATION, DISPOSAL)    -->
-  <!-- ===================================================================== -->
-  <div id="assetModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base font-bold">Fixed Assets Register</h3>
-          <p class="text-xs text-slate-400">Straight-line monthly depreciation. Depreciation is a non-cash charge: only the purchase payment and any sale proceeds affect the cashflow.</p>
+      <!-- =================================================================== -->
+      <!-- PAGE: FIXED ASSETS                                                  -->
+      <!-- =================================================================== -->
+      <section id="assetModal" class="hidden page" aria-labelledby="pageAssetsTitle">
+        <div class="page-header">
+          <div>
+            <h1 id="pageAssetsTitle" class="page-title" tabindex="-1">Fixed assets</h1>
+            <p class="page-desc">Straight-line monthly depreciation. Depreciation is a non-cash charge: only the purchase payment and any sale proceeds affect the cashflow.</p>
+          </div>
         </div>
-        <button onclick="closeAssetModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer" aria-label="Close">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
 
-      <div class="flex-1 overflow-y-auto p-6 space-y-5">
-        <div id="assetSummaryCards" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+        <div id="assetSummaryCards" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3"></div>
 
-        <form id="assetForm" onsubmit="handleAssetSubmit(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+        <form id="assetForm" onsubmit="handleAssetSubmit(event)" class="card card-pad space-y-4">
           <input type="hidden" id="assetEditId" value="" />
-          <div class="flex items-center justify-between">
-            <div id="assetFormTitle" class="text-xs font-bold uppercase tracking-wider text-slate-600">Add Fixed Asset</div>
-            <button type="button" id="assetFormResetBtn" onclick="resetAssetForm()" class="hidden text-[11px] font-semibold text-slate-600 underline cursor-pointer">Cancel edit</button>
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="assetFormTitle" class="card-title">Add fixed asset</h2>
+            <button type="button" id="assetFormResetBtn" onclick="resetAssetForm()" class="hidden btn btn-ghost btn-sm">Cancel edit</button>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div class="sm:col-span-4">
-              <label for="assetName" class="block text-xs font-semibold text-slate-700 mb-1">Asset name</label>
-              <input id="assetName" type="text" required placeholder="e.g. Delivery van" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-4">
+              <label for="assetName" class="label">Asset name</label>
+              <input id="assetName" type="text" required placeholder="e.g. Delivery van" class="field" />
             </div>
-            <div class="sm:col-span-2">
-              <label for="assetTag" class="block text-xs font-semibold text-slate-700 mb-1">Asset tag</label>
-              <input id="assetTag" type="text" placeholder="FA-001" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-2">
+              <label for="assetTag" class="label">Asset tag</label>
+              <input id="assetTag" type="text" placeholder="FA-001" class="field font-mono" />
             </div>
-            <div class="sm:col-span-6">
-              <label for="assetAccount" class="block text-xs font-semibold text-slate-700 mb-1">CAPEX account</label>
-              <select id="assetAccount" required onchange="runAssetPreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"></select>
+            <div class="sm:col-span-2 lg:col-span-6">
+              <label for="assetAccount" class="label">CAPEX account</label>
+              <select id="assetAccount" required onchange="runAssetPreFlightCheck()" class="field"></select>
             </div>
-            <div class="sm:col-span-3">
-              <label for="assetPurchaseDate" class="block text-xs font-semibold text-slate-700 mb-1">Purchase date</label>
-              <input id="assetPurchaseDate" type="date" required onchange="runAssetPreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-3">
+              <label for="assetPurchaseDate" class="label">Purchase date</label>
+              <input id="assetPurchaseDate" type="date" required onchange="runAssetPreFlightCheck()" class="field font-mono" />
             </div>
-            <div class="sm:col-span-3">
-              <label for="assetCost" class="block text-xs font-semibold text-slate-700 mb-1">Cost (<span data-currency-label>USD</span>)</label>
-              <input id="assetCost" type="number" step="0.01" min="0.01" required oninput="runAssetPreFlightCheck()" placeholder="0.00" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-3">
+              <label for="assetCost" class="label">Cost (<span data-currency-label>USD</span>)</label>
+              <input id="assetCost" type="number" step="0.01" min="0.01" required oninput="runAssetPreFlightCheck()" placeholder="0.00" class="field font-mono text-right" />
             </div>
-            <div class="sm:col-span-3">
-              <label for="assetResidual" class="block text-xs font-semibold text-slate-700 mb-1">Residual value (<span data-currency-label>USD</span>)</label>
-              <input id="assetResidual" type="number" step="0.01" min="0" value="0" oninput="runAssetPreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-3">
+              <label for="assetResidual" class="label">Residual value (<span data-currency-label>USD</span>)</label>
+              <input id="assetResidual" type="number" step="0.01" min="0" value="0" oninput="runAssetPreFlightCheck()" class="field font-mono text-right" />
             </div>
-            <div class="sm:col-span-3">
-              <label for="assetLifeYears" class="block text-xs font-semibold text-slate-700 mb-1">Useful life (years)</label>
-              <input id="assetLifeYears" type="number" step="0.5" min="0.5" max="100" value="5" required oninput="runAssetPreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono bg-white" />
+            <div class="lg:col-span-3">
+              <label for="assetLifeYears" class="label">Useful life (years)</label>
+              <input id="assetLifeYears" type="number" step="0.5" min="0.5" max="100" value="5" required oninput="runAssetPreFlightCheck()" class="field font-mono text-right" />
             </div>
-            <div class="sm:col-span-6" id="assetPaymentWrap">
-              <label for="assetPaymentStatus" class="block text-xs font-semibold text-slate-700 mb-1">Purchase payment in cashflow</label>
-              <select id="assetPaymentStatus" onchange="runAssetPreFlightCheck()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
+            <div class="sm:col-span-2 lg:col-span-6" id="assetPaymentWrap">
+              <label for="assetPaymentStatus" class="label">Purchase payment in the cashflow</label>
+              <select id="assetPaymentStatus" onchange="runAssetPreFlightCheck()" class="field">
                 <option value="NONE">Don't create a payment (already recorded separately)</option>
                 <option value="FORECAST" selected>Create CAPEX payment as Forecast</option>
-                <option value="PENDING_APPROVAL">Create CAPEX payment as Pending Approval</option>
+                <option value="PENDING_APPROVAL">Create CAPEX payment as Pending approval</option>
                 <option value="APPROVED">Create CAPEX payment as Approved</option>
                 <option value="SETTLED">Create CAPEX payment as Settled (already paid)</option>
               </select>
             </div>
-            <div class="sm:col-span-6">
-              <label for="assetNotes" class="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-              <input id="assetNotes" type="text" placeholder="Supplier, serial number, location…" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
+            <div class="sm:col-span-2 lg:col-span-6">
+              <label for="assetNotes" class="label">Notes</label>
+              <input id="assetNotes" type="text" placeholder="Supplier, serial number, location…" class="field" />
             </div>
           </div>
-          <div id="assetCalcHint" class="text-[11px] text-slate-600"></div>
+          <div id="assetCalcHint" class="text-xs text-zinc-500"></div>
           <div id="assetPreflightBox" class="hidden"></div>
-          <div class="flex justify-end">
-            <button type="submit" id="assetSubmitBtn" class="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-amber-600 hover:bg-amber-500 shadow-sm transition cursor-pointer">Add Asset</button>
+          <div class="flex justify-end pt-1">
+            <button type="submit" id="assetSubmitBtn" class="btn btn-primary">Add asset</button>
           </div>
         </form>
 
-        <div id="assetDisposePanel" class="hidden p-4 rounded-xl border border-rose-200 bg-rose-50/60 space-y-3"></div>
+        <div id="assetDisposePanel" class="hidden card card-pad space-y-3 ring-2 ring-zinc-900/5"></div>
 
-        <div class="rounded-xl border border-slate-200 overflow-x-auto">
+        <div class="card overflow-x-auto scroll-thin">
           <div id="assetListContainer"></div>
         </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE: SETTINGS (COMPANY, DEFAULTS, PRINTING, STAFF & ROLES)         -->
+      <!-- =================================================================== -->
+      <section id="settingsModal" class="hidden page" aria-labelledby="pageSettingsTitle">
+        <div class="page-header">
+          <div>
+            <h1 id="pageSettingsTitle" class="page-title" tabindex="-1">Settings</h1>
+            <p class="page-desc">These settings apply to every project in this database.</p>
+          </div>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Settings sections">
+          <button type="button" role="tab" id="setTab-COMPANY" onclick="switchSettingsTab('COMPANY')" class="tab">Company</button>
+          <button type="button" role="tab" id="setTab-DEFAULTS" onclick="switchSettingsTab('DEFAULTS')" class="tab">Defaults &amp; warnings</button>
+          <button type="button" role="tab" id="setTab-PRINTING" onclick="switchSettingsTab('PRINTING')" class="tab">Printing</button>
+          <button type="button" role="tab" id="setTab-STAFF" onclick="switchSettingsTab('STAFF')" class="tab">Staff &amp; roles</button>
+        </div>
+        <div id="settingsContent" role="tabpanel" class="max-w-5xl"></div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE: REPORTS                                                       -->
+      <!-- =================================================================== -->
+      <section id="reportsModal" class="hidden page" aria-labelledby="pageReportsTitle">
+        <div class="page-header">
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 id="pageReportsTitle" class="page-title" tabindex="-1">Reports</h1>
+              <span id="reportProjectLabel" class="badge badge-neutral font-mono">Active project</span>
+            </div>
+            <p class="page-desc">Treasury statements, the cash/bank ledger with running balances, income &amp; expenditure, aging and fixed assets.</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" onclick="exportActiveReportCSV()" class="btn btn-secondary btn-sm">Export CSV</button>
+            <label for="printProfileSelect" class="sr-only">Print profile</label>
+            <select id="printProfileSelect" title="Print profile (paper size, orientation, margins, scale)" class="field field-sm w-auto"></select>
+            <button type="button" onclick="printActiveReport()" class="btn btn-primary btn-sm">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+              Print / PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200">
+          <div class="tabs border-b-0" role="tablist" aria-label="Report">
+            <button type="button" role="tab" onclick="switchReportTab('CASH_BANK')" id="rep-tab-CASH_BANK" class="tab">Cash &amp; bank position</button>
+            <button type="button" role="tab" onclick="switchReportTab('BANK_LEDGER')" id="rep-tab-BANK_LEDGER" class="tab">Bank statement ledger</button>
+            <button type="button" role="tab" onclick="switchReportTab('INCOME_EXP')" id="rep-tab-INCOME_EXP" class="tab">Income &amp; expenditure</button>
+            <button type="button" role="tab" onclick="switchReportTab('WORKING_CAP')" id="rep-tab-WORKING_CAP" class="tab">Debtors &amp; creditors aging</button>
+            <button type="button" role="tab" onclick="switchReportTab('FIXED_ASSETS')" id="rep-tab-FIXED_ASSETS" class="tab">Fixed assets</button>
+          </div>
+          <div id="reportMetaStamp" class="pb-2.5 text-2xs font-mono text-zinc-500"></div>
+        </div>
+
+        <div id="reportPrintableArea" role="tabpanel" class="card card-pad space-y-5">
+          <div id="reportContentContainer"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE: PROJECTS                                                      -->
+      <!-- =================================================================== -->
+      <section id="projectModal" class="hidden page" aria-labelledby="pageProjectsTitle">
+        <div class="page-header">
+          <div>
+            <h1 id="pageProjectsTitle" class="page-title" tabindex="-1">Projects</h1>
+            <p class="page-desc">Separate cashflow models for different businesses, ventures or scenarios. Each has its own accounts, figures and currency.</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
+          <form onsubmit="handleCreateProject(event)" class="card card-pad space-y-4 xl:col-span-2">
+            <h2 class="card-title">New project</h2>
+            <div>
+              <label for="newProjectName" class="label">Project name</label>
+              <input type="text" id="newProjectName" required placeholder="e.g. Phase 2 expansion" class="field" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="newProjectCurrency" class="label">Currency</label>
+                <select id="newProjectCurrency" class="field"></select>
+              </div>
+              <div>
+                <label for="newProjectTemplate" class="label">Starting accounts</label>
+                <select id="newProjectTemplate" class="field">
+                  <option value="BLANK_COA">Standard chart of accounts</option>
+                  <option value="EMPTY">Blank (no accounts)</option>
+                  <option value="CLONE_COA">Copy from current project</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label for="newProjectDesc" class="label">Description <span class="font-normal text-zinc-400">(optional)</span></label>
+              <input type="text" id="newProjectDesc" placeholder="Short note about this project or scenario" class="field" />
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="btn btn-primary">Create project</button>
+            </div>
+          </form>
+          <div class="xl:col-span-3 space-y-2.5">
+            <h2 class="section-title">Saved projects</h2>
+            <div id="projectListContainer" class="space-y-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- PAGE: CHART OF ACCOUNTS                                             -->
+      <!-- =================================================================== -->
+      <section id="coaModal" class="hidden page" aria-labelledby="pageAccountsTitle">
+        <div class="page-header">
+          <div>
+            <h1 id="pageAccountsTitle" class="page-title" tabindex="-1">Chart of accounts</h1>
+            <p class="page-desc">Level-1 groups and the level-2 accounts that hold figures, for the active project.</p>
+          </div>
+        </div>
+        <form onsubmit="handleCOASubmit(event)" class="card card-pad grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <input type="hidden" id="coaEditId" />
+          <div class="lg:col-span-2">
+            <label for="coaLevel" class="label">Level</label>
+            <select id="coaLevel" onchange="updateCOAParentOptions()" class="field">
+              <option value="2">Level 2 · account</option>
+              <option value="1">Level 1 · group</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <label for="coaType" class="label">Flow type</label>
+            <select id="coaType" onchange="updateCOAParentOptions()" class="field">
+              <option value="IN">Cash-in</option>
+              <option value="OUT">Operating cost</option>
+              <option value="CAPEX">Capital spend</option>
+            </select>
+          </div>
+          <div id="coaParentWrapper" class="lg:col-span-3">
+            <label for="coaParentId" class="label">Parent group</label>
+            <select id="coaParentId" class="field"></select>
+          </div>
+          <div class="lg:col-span-1">
+            <label for="coaCode" class="label">Code</label>
+            <input type="text" id="coaCode" required placeholder="4010" class="field font-mono" />
+          </div>
+          <div id="coaNameWrapper" class="lg:col-span-2">
+            <label for="coaName" class="label">Name</label>
+            <input type="text" id="coaName" required placeholder="e.g. SaaS revenue" class="field" />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-2 flex gap-2">
+            <button type="submit" class="btn btn-primary flex-1">Save</button>
+            <button type="button" onclick="resetCOAForm()" class="btn btn-secondary">Clear</button>
+          </div>
+        </form>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="space-y-2.5">
+            <h2 class="section-title flex items-center gap-1.5"><span class="dot bg-emerald-500"></span>Cash-ins</h2>
+            <div id="coaInList" class="space-y-2.5"></div>
+          </div>
+          <div class="space-y-2.5">
+            <h2 class="section-title flex items-center gap-1.5"><span class="dot bg-rose-500"></span>Operating costs</h2>
+            <div id="coaOutList" class="space-y-2.5"></div>
+          </div>
+          <div class="space-y-2.5">
+            <h2 class="section-title flex items-center gap-1.5"><span class="dot bg-amber-500"></span>Capital spend</h2>
+            <div id="coaCapexList" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-zinc-200">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-2 text-2xs text-zinc-400">
+        <span>LedgerFlow · works offline · data stays on this computer</span>
+        <span>Press <span class="kbd">?</span> for keyboard shortcuts</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- DIALOG: RECORD ENTRY                                                  -->
+  <!-- ===================================================================== -->
+  <div id="transactionModal" class="hidden dialog-backdrop" data-dialog>
+    <div class="dialog-panel sm:max-w-lg" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+      <div class="dialog-header">
+        <div>
+          <h2 id="txModalTitle" class="dialog-title">Record entry</h2>
+          <p class="dialog-desc">A one-off or recurring figure with a lifecycle status.</p>
+        </div>
+        <button type="button" onclick="closeTransactionModal()" class="btn btn-ghost btn-icon btn-sm -mr-2" aria-label="Close">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form onsubmit="handleTransactionSubmit(event)" class="flex flex-col min-h-0">
+        <div class="dialog-body space-y-4">
+          <input type="hidden" id="txType" value="IN" />
+          <div>
+            <label for="txAccountSelect" class="label">Account</label>
+            <select id="txAccountSelect" required onchange="runExpensePreFlightCheck()" class="field"></select>
+          </div>
+          <div>
+            <label id="txPartyLabel" for="txPartyName" class="label">Customer / supplier</label>
+            <input type="text" id="txPartyName" list="txPartyDatalist" placeholder="Select existing or type a new name" class="field" />
+            <datalist id="txPartyDatalist"></datalist>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="txAmount" class="label">Amount (<span data-currency-label>USD</span>)</label>
+              <input type="number" id="txAmount" step="0.01" min="0.01" required oninput="runExpensePreFlightCheck()" placeholder="0.00" class="field font-mono text-right" />
+            </div>
+            <div>
+              <label for="txDate" class="label">Date</label>
+              <input type="date" id="txDate" required onchange="runExpensePreFlightCheck()" class="field font-mono" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="txStatus" class="label">Status</label>
+              <select id="txStatus" onchange="runExpensePreFlightCheck()" class="field" aria-describedby="txStatusHint">
+                <option value="DRAFT">Draft</option>
+                <option value="FORECAST" selected>Forecast</option>
+                <option value="PENDING_APPROVAL">Pending approval</option>
+                <option value="APPROVED">Approved</option>
+                <option value="SETTLED">Settled</option>
+              </select>
+            </div>
+            <div>
+              <label for="txRecurrence" class="label">Schedule</label>
+              <select id="txRecurrence" onchange="runExpensePreFlightCheck()" class="field">
+                <option value="ONCE">One-off</option>
+                <option value="ALL_FROM_DATE">Repeat every period from this date</option>
+              </select>
+            </div>
+          </div>
+          <p id="txStatusHint" class="hint -mt-2"></p>
+          <div>
+            <label for="txNote" class="label">Memo</label>
+            <input type="text" id="txNote" placeholder="Optional reference or note" class="field" />
+          </div>
+          <div>
+            <label for="txRating" class="label">Priority</label>
+            <select id="txRating" class="field">
+              <option value="0">Unrated</option>
+              <option value="1">★☆☆☆☆ Low / optional</option>
+              <option value="2">★★☆☆☆ Routine</option>
+              <option value="3" selected>★★★☆☆ Standard</option>
+              <option value="4">★★★★☆ High</option>
+              <option value="5">★★★★★ Critical</option>
+            </select>
+          </div>
+          <div id="txPreflightBox" class="hidden" role="status"></div>
+        </div>
+        <div class="dialog-footer">
+          <button type="button" onclick="closeTransactionModal()" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="txSubmitBtn" class="btn btn-primary">Record entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DIALOG: DISK FILE CONFLICT -->
+  <div id="diskConflictModal" class="hidden dialog-backdrop z-[60]" data-dialog>
+    <div class="dialog-panel sm:max-w-lg" role="dialog" aria-modal="true" aria-labelledby="diskConflictTitle">
+      <div class="dialog-header">
+        <div>
+          <h2 id="diskConflictTitle" class="dialog-title">Which copy do you want to keep?</h2>
+          <p class="dialog-desc">Saving to the data file is paused until you choose.</p>
+        </div>
+      </div>
+      <div id="diskConflictBody" class="dialog-body space-y-4"></div>
+      <div class="dialog-footer">
+        <button type="button" onclick="resolveDiskConflict('later')" class="btn btn-ghost">Decide later</button>
+        <button type="button" onclick="resolveDiskConflict('app')" class="btn btn-secondary">Keep the app's copy</button>
+        <button type="button" id="diskUseFileBtn" onclick="resolveDiskConflict('file')" class="btn btn-primary">Use the file on disk</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- SETTINGS: COMPANY, DEFAULTS, PRINTING, STAFF & ROLES                  -->
-  <!-- ===================================================================== -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base font-bold">Settings</h3>
-          <p class="text-xs text-slate-400">These settings apply to every project in this database.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="flex flex-wrap bg-slate-800 rounded-lg p-0.5">
-            <button type="button" id="setTab-COMPANY" onclick="switchSettingsTab('COMPANY')" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Company</button>
-            <button type="button" id="setTab-DEFAULTS" onclick="switchSettingsTab('DEFAULTS')" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Defaults &amp; Warnings</button>
-            <button type="button" id="setTab-PRINTING" onclick="switchSettingsTab('PRINTING')" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Printing</button>
-            <button type="button" id="setTab-STAFF" onclick="switchSettingsTab('STAFF')" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer">Staff &amp; Roles</button>
-          </div>
-          <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer" aria-label="Close">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+  <!-- DIALOG: CONFIRM (used instead of window.confirm) -->
+  <div id="confirmDialog" class="hidden dialog-backdrop z-[80]" data-dialog>
+    <div class="dialog-panel sm:max-w-md" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+      <div class="dialog-body pt-6">
+        <h2 id="confirmTitle" class="dialog-title">Are you sure?</h2>
+        <p id="confirmMessage" class="mt-2 text-sm2 text-zinc-600 whitespace-pre-line"></p>
       </div>
-      <div id="settingsContent" class="flex-1 overflow-y-auto p-6"></div>
+      <div class="dialog-footer">
+        <button type="button" id="confirmCancelBtn" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="confirmOkBtn" class="btn btn-primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIALOG: KEYBOARD SHORTCUTS -->
+  <div id="shortcutsDialog" class="hidden dialog-backdrop z-[70]" data-dialog>
+    <div class="dialog-panel sm:max-w-md" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+      <div class="dialog-header">
+        <h2 id="shortcutsTitle" class="dialog-title">Keyboard shortcuts</h2>
+        <button type="button" onclick="closeDialog('shortcutsDialog')" class="btn btn-ghost btn-icon btn-sm -mr-2" aria-label="Close">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="shortcutsList" class="dialog-body"></div>
     </div>
   </div>
 
   <!-- ===================================================================== -->
   <!-- STAFF SIGN-IN / LOCK SCREEN                                           -->
   <!-- ===================================================================== -->
-  <div id="lockScreen" class="hidden fixed inset-0 z-[90] bg-slate-950 flex items-center justify-center p-4">
-    <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden">
-      <div class="px-6 py-5 bg-slate-900 text-white flex items-center gap-3">
-        <img id="lockLogo" alt="" class="hidden w-10 h-10 rounded-lg object-contain bg-white p-0.5" />
-        <div>
-          <div id="lockCompanyName" class="text-base font-bold">LedgerFlow</div>
-          <div class="text-xs text-slate-400">Staff sign-in</div>
-        </div>
+  <div id="lockScreen" class="hidden fixed inset-0 z-[90] bg-canvas flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="lockCompanyName">
+    <div class="w-full max-w-sm">
+      <div class="flex flex-col items-center text-center mb-6">
+        <img id="lockLogo" alt="" class="hidden w-14 h-14 rounded-xl object-contain bg-white border border-zinc-200 p-1 mb-3" />
+        <h1 id="lockCompanyName" class="text-xl font-semibold tracking-tight">LedgerFlow</h1>
+        <p class="text-sm2 text-zinc-500 mt-1">Sign in to continue</p>
       </div>
-      <form id="lockSignInForm" onsubmit="attemptSignIn(event)" class="p-6 space-y-4">
-        <div>
-          <label for="lockUserSelect" class="block text-xs font-semibold text-slate-700 mb-1">Your name</label>
-          <select id="lockUserSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"></select>
-        </div>
-        <div>
-          <label for="lockPinInput" class="block text-xs font-semibold text-slate-700 mb-1">PIN</label>
-          <input id="lockPinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="4–6 digits" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-lg font-mono tracking-[0.4em] bg-white" />
-        </div>
-        <div id="lockError" class="hidden text-xs font-medium text-rose-600"></div>
-        <button type="submit" id="lockSubmitBtn" class="w-full px-4 py-2.5 rounded-lg text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer">Sign in</button>
-        <button type="button" onclick="toggleRecoveryForm(true)" class="w-full text-[11px] text-slate-500 hover:text-slate-800 underline cursor-pointer">Forgot the administrator PIN?</button>
-      </form>
-      <form id="lockRecoveryForm" onsubmit="useRecoveryCode(event)" class="hidden p-6 space-y-3">
-        <p class="text-xs text-slate-600">Enter the recovery code shown when sign-in was first set up, then choose a new PIN for an administrator.</p>
-        <div>
-          <label for="recoveryCodeInput" class="block text-xs font-semibold text-slate-700 mb-1">Recovery code</label>
-          <input id="recoveryCodeInput" type="text" autocomplete="off" placeholder="XXXX-XXXX-XXXX" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono uppercase bg-white" />
-        </div>
-        <div>
-          <label for="recoveryAdminSelect" class="block text-xs font-semibold text-slate-700 mb-1">Administrator</label>
-          <select id="recoveryAdminSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"></select>
-        </div>
-        <div>
-          <label for="recoveryNewPin" class="block text-xs font-semibold text-slate-700 mb-1">New PIN</label>
-          <input id="recoveryNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-lg font-mono tracking-[0.4em] bg-white" />
-        </div>
-        <div id="recoveryError" class="hidden text-xs font-medium text-rose-600"></div>
-        <div class="flex gap-2">
-          <button type="submit" class="flex-1 px-4 py-2 rounded-lg text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 cursor-pointer">Reset PIN</button>
-          <button type="button" onclick="toggleRecoveryForm(false)" class="px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Back</button>
-        </div>
-      </form>
-      <div id="recoveryCodeReveal" class="hidden p-6 space-y-3"></div>
+      <div class="card">
+        <form id="lockSignInForm" onsubmit="attemptSignIn(event)" class="card-pad space-y-4">
+          <div>
+            <label for="lockUserSelect" class="label">Your name</label>
+            <select id="lockUserSelect" class="field"></select>
+          </div>
+          <div>
+            <label for="lockPinInput" class="label">PIN</label>
+            <input id="lockPinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="4–6 digits" class="field h-11 text-lg font-mono tracking-[0.4em]" />
+          </div>
+          <div id="lockError" class="hidden text-xs font-medium text-red-700" role="alert"></div>
+          <button type="submit" id="lockSubmitBtn" class="btn btn-primary btn-lg w-full">Sign in</button>
+          <button type="button" onclick="toggleRecoveryForm(true)" class="btn btn-link w-full text-xs">Forgot the administrator PIN?</button>
+        </form>
+        <form id="lockRecoveryForm" onsubmit="useRecoveryCode(event)" class="hidden card-pad space-y-4">
+          <p class="text-xs text-zinc-600">Enter the recovery code shown when sign-in was first set up, then choose a new PIN for an administrator.</p>
+          <div>
+            <label for="recoveryCodeInput" class="label">Recovery code</label>
+            <input id="recoveryCodeInput" type="text" autocomplete="off" placeholder="XXXX-XXXX-XXXX" class="field font-mono uppercase" />
+          </div>
+          <div>
+            <label for="recoveryAdminSelect" class="label">Administrator</label>
+            <select id="recoveryAdminSelect" class="field"></select>
+          </div>
+          <div>
+            <label for="recoveryNewPin" class="label">New PIN</label>
+            <input id="recoveryNewPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" class="field h-11 text-lg font-mono tracking-[0.4em]" />
+          </div>
+          <div id="recoveryError" class="hidden text-xs font-medium text-red-700" role="alert"></div>
+          <div class="flex gap-2">
+            <button type="submit" class="btn btn-primary flex-1">Reset PIN</button>
+            <button type="button" onclick="toggleRecoveryForm(false)" class="btn btn-secondary">Back</button>
+          </div>
+        </form>
+        <div id="recoveryCodeReveal" class="hidden card-pad space-y-3"></div>
+      </div>
     </div>
   </div>
 
   <div id="appNotice" class="hidden" role="status" aria-live="polite"></div>
 
   <!-- ===================================================================== -->
-  <!-- HOVER TRANSACTION NOTES & TASK RATING POPOVER                         -->
+  <!-- CELL POPOVER: NOTES & PRIORITY                                        -->
   <!-- ===================================================================== -->
-  <div id="txHoverPopover"
+  <div id="txHoverPopover" role="dialog" aria-labelledby="popoverAccountTitle"
        onmouseenter="cancelHideTxPopover()"
        onmouseleave="scheduleHideTxPopover()"
-       class="hidden fixed z-50 w-80 bg-white rounded-xl border border-slate-300 shadow-2xl p-3.5 text-xs space-y-3">
-    <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2">
+       class="hidden fixed z-50 w-80 bg-white rounded-xl border border-zinc-200 shadow-pop p-4 text-xs space-y-3">
+    <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <div id="popoverAccountTitle" class="font-bold text-slate-900 truncate">Account</div>
-        <div id="popoverPeriodSubtitle" class="text-[11px] font-mono text-slate-500">Period • $0.00</div>
+        <div id="popoverAccountTitle" class="text-sm2 font-semibold text-zinc-900 truncate">Account</div>
+        <div id="popoverPeriodSubtitle" class="text-2xs font-mono text-zinc-500">Period • $0.00</div>
       </div>
-      <button type="button" onclick="hideTxPopoverImmediately()" class="text-slate-400 hover:text-slate-700 p-0.5 rounded cursor-pointer" title="Close">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
+      <button type="button" onclick="hideTxPopoverImmediately()" class="btn btn-ghost btn-icon btn-sm -mr-1.5 -mt-1" aria-label="Close">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
     </div>
-
     <div id="popoverEntrySelectorWrap" class="hidden">
-      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Select Item in Period</label>
-      <select id="popoverEntrySelect" onchange="loadPopoverSelectedEntry(this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-slate-50"></select>
+      <label for="popoverEntrySelect" class="label">Item in this period</label>
+      <select id="popoverEntrySelect" onchange="loadPopoverSelectedEntry(this.value)" class="field field-sm"></select>
     </div>
-
-    <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5">
-      <div id="popoverStatusLine" class="min-w-0 text-[11px] text-slate-600 truncate"></div>
-      <button type="button" onclick="openRegisterFromPopover()" class="shrink-0 text-[11px] font-semibold text-indigo-700 hover:text-indigo-900 underline cursor-pointer">Manage status</button>
+    <div class="flex items-center justify-between gap-2 rounded-lg bg-zinc-50 border border-zinc-200 px-2.5 py-1.5">
+      <div id="popoverStatusLine" class="min-w-0 text-2xs text-zinc-600 truncate"></div>
+      <button type="button" onclick="openRegisterFromPopover()" class="btn btn-link text-2xs shrink-0">Manage status</button>
     </div>
-
     <div>
       <div class="flex items-center justify-between mb-1">
-        <span class="text-[11px] font-semibold text-slate-700">Task Rating</span>
-        <span id="popoverRatingLabel" class="text-[11px] font-mono text-amber-600 font-semibold">Unrated</span>
+        <span class="text-xs font-medium text-zinc-700">Priority</span>
+        <span id="popoverRatingLabel" class="text-2xs font-mono text-zinc-500">Unrated</span>
       </div>
       <div id="popoverStarsContainer" class="flex items-center gap-1"></div>
     </div>
-
     <div>
-      <label for="popoverNoteInput" class="block text-[11px] font-semibold text-slate-700 mb-1">Transaction Notes</label>
-      <textarea id="popoverNoteInput" rows="3" placeholder="Add context, vendor details, approval status, or follow-up notes..." class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs text-slate-800 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500"></textarea>
+      <label for="popoverNoteInput" class="label">Notes</label>
+      <textarea id="popoverNoteInput" rows="3" placeholder="Context, supplier details, approvals or follow-ups…" class="field text-xs"></textarea>
     </div>
-
     <div class="flex items-center justify-between pt-1">
-      <span id="popoverSaveStatus" class="text-[11px] font-medium text-emerald-600"></span>
-      <button type="button" onclick="saveTxPopoverDetails()" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition cursor-pointer">
-        Save Note &amp; Rating
-      </button>
+      <span id="popoverSaveStatus" class="text-2xs font-medium text-emerald-700" role="status"></span>
+      <button type="button" onclick="saveTxPopoverDetails()" class="btn btn-primary btn-sm">Save</button>
     </div>
   </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 4: PROJECT / DATASET MANAGER                                    -->
-  <!-- ===================================================================== -->
-  <div id="projectModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-bold">Project Datasets Manager</h3>
-          <p class="text-xs text-slate-400">Create separate cashflow models for different projects, ventures, or scenarios</p>
-        </div>
-        <button onclick="closeProjectModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-6 space-y-5">
-        <form onsubmit="handleCreateProject(event)" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-600">Create New Project Dataset</div>
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-            <div class="sm:col-span-4">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Project Name</label>
-              <input type="text" id="newProjectName" required placeholder="e.g., Phase 2 Expansion" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
-            </div>
-            <div class="sm:col-span-3">
-              <label for="newProjectCurrency" class="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
-              <select id="newProjectCurrency" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white"></select>
-            </div>
-            <div class="sm:col-span-3">
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Initial COA Setup</label>
-              <select id="newProjectTemplate" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white">
-                <option value="BLANK_COA">Standard 2-Level COA (Zero Figures)</option>
-                <option value="EMPTY">Completely Blank (No Accounts)</option>
-                <option value="CLONE_COA">Copy COA Structure from Current Project</option>
-              </select>
-            </div>
-            <div class="sm:col-span-2">
-              <button type="submit" class="w-full px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">
-                + Create
-              </button>
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Description (Optional)</label>
-            <input type="text" id="newProjectDesc" placeholder="Short note about this project or scenario" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white" />
-          </div>
-        </form>
-
-        <div>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Saved Project Datasets</h4>
-          <div id="projectListContainer" class="space-y-2"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ===================================================================== -->
-  <!-- MODAL 6: FINANCIAL REPORTS & CASH / BANK REPORTS                      -->
-  <!-- ===================================================================== -->
-  <div id="reportsModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
-      <!-- Header -->
-      <div class="px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-base font-bold">Financial &amp; Cash / Bank Reports</h3>
-            <span id="reportProjectLabel" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">Active Project</span>
-          </div>
-          <p class="text-xs text-slate-400 mt-0.5">Executive treasury statements, cash/bank ledger with running balances, operating statements &amp; aging schedules</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="exportActiveReportCSV()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition cursor-pointer">
-            Export Report CSV
-          </button>
-          <label for="printProfileSelect" class="sr-only">Print profile</label>
-          <select id="printProfileSelect" title="Print profile (paper size, orientation, margins, scale)" class="px-2 py-1.5 rounded-lg text-xs bg-slate-800 text-slate-100 border border-slate-700 cursor-pointer"></select>
-          <button type="button" onclick="printActiveReport()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-500 text-white transition cursor-pointer">
-            Print / Save PDF
-          </button>
-          <button onclick="closeReportsModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition cursor-pointer">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Report Tab Navigation -->
-      <div class="px-6 py-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-1.5 bg-slate-200/80 p-1 rounded-xl">
-          <button type="button" onclick="switchReportTab('CASH_BANK')" id="rep-tab-CASH_BANK" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer">
-            Cash &amp; Bank Position
-          </button>
-          <button type="button" onclick="switchReportTab('BANK_LEDGER')" id="rep-tab-BANK_LEDGER" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer">
-            Cash / Bank Statement Ledger
-          </button>
-          <button type="button" onclick="switchReportTab('INCOME_EXP')" id="rep-tab-INCOME_EXP" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer">
-            Income &amp; Expenditure (COA)
-          </button>
-          <button type="button" onclick="switchReportTab('WORKING_CAP')" id="rep-tab-WORKING_CAP" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer">
-            Debtors &amp; Creditors Aging
-          </button>
-          <button type="button" onclick="switchReportTab('FIXED_ASSETS')" id="rep-tab-FIXED_ASSETS" class="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer">
-            Fixed Assets &amp; Depreciation
-          </button>
-        </div>
-
-        <div id="reportMetaStamp" class="text-[11px] font-mono text-slate-500"></div>
-      </div>
-
-      <!-- Report Body -->
-      <div id="reportPrintableArea" class="flex-1 overflow-y-auto p-6 space-y-5 bg-white">
-        <div id="reportContentContainer"></div>
-      </div>
-    </div>
-  </div>
-
 </body>
 </html>

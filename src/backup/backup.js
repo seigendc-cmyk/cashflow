@@ -15,6 +15,8 @@ import { buildStandardTwoLevelCOA, initSQLiteSchema, queryScalar, saveState, set
 import { renderSafetyCopyLink } from '../storage/disk-file.js';
 import { persistSQLiteDatabase, updateSQLiteStatusBadge } from '../storage/persistence.js';
 import { logAudit, showNotice } from '../transactions/lifecycle.js';
+import { showPage } from '../ui/router.js';
+import { confirmDialog } from '../ui/dialogs.js';
 
 // =========================================================================
 // BACKUP & RESTORE MANAGER
@@ -24,11 +26,11 @@ function openBackupModal() {
   renderSafetyCopyLink();
   const msg = document.getElementById('backupFeedbackMsg');
   if (msg) msg.classList.add('hidden');
-  document.getElementById('backupModal').classList.remove('hidden');
+  showPage('data');
 }
 
 function closeBackupModal() {
-  document.getElementById('backupModal').classList.add('hidden');
+  showPage('dashboard');
 }
 
 function exportSQLiteDB() {
@@ -158,6 +160,8 @@ function exportCSV() {
 }
 
 async function clearAllFigures() {
+  const ok = await confirmDialog({ title: 'Clear all figures?', message: `This removes ${store.state.entries.length} transaction(s), ${store.state.arapItems.length} debtor/creditor item(s) and the opening balance from the current project. Accounts and settings are kept. Make a backup first if you may need them.`, confirmText: 'Clear figures', danger: true });
+  if (!ok) return;
   dismissOverdraftBanner();
   logAudit(null, 'CLEAR_ALL', '', '', 0, `Cleared ${store.state.entries.length} transaction(s) and ${store.state.arapItems.length} debtor/creditor item(s)`);
   store.state.entries = [];

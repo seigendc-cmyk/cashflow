@@ -9,7 +9,8 @@ import { ADMIN_ROLE_ID, ALL_PERMISSION_KEYS, PERMISSIONS, saveAppSettings } from
 import { hashSecret, isValidPin, randomToken, refreshUserChip, rotateRecoveryCode } from './auth.js';
 import { applyPermissionsToUI, getRole, isSignInEnabled, permissionLabel } from './permissions.js';
 import { logAudit, showNotice } from '../transactions/lifecycle.js';
-import { escapeHTML } from '../ui/header-menu.js';
+import { escapeHTML } from '../core/format.js';
+import { confirmDialog } from '../ui/dialogs.js';
 
 // ---------------- Staff & roles ----------------
 function roleOptionsHTML(selected) {
@@ -23,7 +24,7 @@ function renderStaffTab() {
         <h4 class="text-sm font-bold text-slate-900">Staff sign-in is now on</h4>
         <p class="text-xs text-slate-600">This is the <b>recovery code</b>. It is the only way back in if every administrator forgets their PIN. Write it down and keep it somewhere safe — it won't be shown again.</p>
         <div class="text-2xl font-mono font-bold tracking-widest py-4 rounded-xl bg-amber-50 border border-amber-300">${escapeHTML(store.staffUi.revealCode)}</div>
-        <button type="button" onclick="staffUi.revealCode=''; renderSettingsTab();" class="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer">I've written it down</button>
+        <button type="button" onclick="staffUi.revealCode=''; renderSettingsTab();" class="btn btn-primary btn-sm">I've written it down</button>
       </div>`;
   }
   if (!isSignInEnabled()) {
@@ -41,7 +42,7 @@ function renderStaffTab() {
             <div><label for="admPin" class="${labelCls}">PIN (4–6 digits)</label><input id="admPin" type="password" inputmode="numeric" maxlength="6" required autocomplete="new-password" class="${inputCls} font-mono" /></div>
             <div><label for="admPin2" class="${labelCls}">Repeat PIN</label><input id="admPin2" type="password" inputmode="numeric" maxlength="6" required autocomplete="new-password" class="${inputCls} font-mono" /></div>
           </div>
-          <div class="flex justify-end"><button type="submit" class="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer">Create Administrator &amp; Turn On Sign-In</button></div>
+          <div class="flex justify-end"><button type="submit" class="btn btn-primary btn-sm">Create Administrator &amp; Turn On Sign-In</button></div>
         </form>
       </div>`;
   }
@@ -52,17 +53,17 @@ function renderStaffTab() {
     return `
       <tr class="hover:bg-slate-50 align-top">
         <td class="px-3 py-2 text-xs font-semibold text-slate-900">${escapeHTML(u.name)}${isSelf ? ' <span class="text-[10px] font-normal text-emerald-700">(you)</span>' : ''}</td>
-        <td class="px-3 py-2"><select onchange="changeUserRole('${escapeHTML(u.id)}', this.value)" aria-label="Role for ${escapeHTML(u.name)}" class="px-2 py-1 rounded-md border border-slate-300 text-xs bg-white">${roleOptionsHTML(u.roleId)}</select></td>
+        <td class="px-3 py-2"><select onchange="changeUserRole('${escapeHTML(u.id)}', this.value)" aria-label="Role for ${escapeHTML(u.name)}" class="field field-sm">${roleOptionsHTML(u.roleId)}</select></td>
         <td class="px-3 py-2"><label class="inline-flex items-center gap-1.5 text-xs"><input type="checkbox" ${u.active ? 'checked' : ''} onchange="setUserActive('${escapeHTML(u.id)}', this.checked)" /> Active</label></td>
         <td class="px-3 py-2 text-right whitespace-nowrap">
           ${resetting ? `
             <span class="inline-flex items-center gap-1">
-              <input id="resetPin-${escapeHTML(u.id)}" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN" autocomplete="new-password" class="w-24 px-2 py-1 rounded-md border border-slate-300 text-xs font-mono" />
-              <button type="button" onclick="saveUserPin('${escapeHTML(u.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold text-white bg-slate-900 cursor-pointer">Save</button>
-              <button type="button" onclick="staffUi.pinResetUserId=null; renderSettingsTab();" class="px-2 py-1 rounded-md text-[11px] text-slate-500 cursor-pointer">Cancel</button>
+              <input id="resetPin-${escapeHTML(u.id)}" type="password" inputmode="numeric" maxlength="6" placeholder="New PIN" autocomplete="new-password" class="field field-sm w-24 font-mono" />
+              <button type="button" onclick="saveUserPin('${escapeHTML(u.id)}')" class="btn btn-primary btn-xs">Save</button>
+              <button type="button" onclick="staffUi.pinResetUserId=null; renderSettingsTab();" class="btn btn-ghost btn-xs">Cancel</button>
             </span>` : `
-            <button type="button" onclick="staffUi.pinResetUserId='${escapeHTML(u.id)}'; renderSettingsTab();" class="px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white hover:bg-slate-100 cursor-pointer">Reset PIN</button>
-            ${isSelf ? '' : `<button type="button" onclick="removeStaffUser('${escapeHTML(u.id)}')" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-rose-700 cursor-pointer">Remove</button>`}`}
+            <button type="button" onclick="staffUi.pinResetUserId='${escapeHTML(u.id)}'; renderSettingsTab();" class="btn btn-secondary btn-xs">Reset PIN</button>
+            ${isSelf ? '' : `<button type="button" onclick="removeStaffUser('${escapeHTML(u.id)}')" class="btn btn-danger btn-xs">Remove</button>`}`}
         </td>
       </tr>`;
   }).join('');
@@ -84,7 +85,7 @@ function renderStaffTab() {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Staff</h4>
           <label class="inline-flex items-center gap-2 text-xs text-slate-700">Auto-lock when idle
-            <select onchange="setAutoLock(this.value)" class="px-2 py-1 rounded-md border border-slate-300 text-xs bg-white">
+            <select onchange="setAutoLock(this.value)" class="field field-sm">
               ${[0, 5, 10, 15, 30, 60].map(m => `<option value="${m}" ${Number(store.appSettings.staff.autoLockMinutes) === m ? 'selected' : ''}>${m ? m + ' minutes' : 'Off'}</option>`).join('')}
             </select>
           </label>
@@ -101,7 +102,7 @@ function renderStaffTab() {
           <div class="col-span-2 sm:col-span-4"><label for="newStaffName" class="${labelCls}">Name</label><input id="newStaffName" type="text" required class="${inputCls}" /></div>
           <div class="col-span-2 sm:col-span-3"><label for="newStaffRole" class="${labelCls}">Role</label><select id="newStaffRole" class="${inputCls}">${roleOptionsHTML('role_clerk')}</select></div>
           <div class="sm:col-span-2"><label for="newStaffPin" class="${labelCls}">PIN</label><input id="newStaffPin" type="password" inputmode="numeric" maxlength="6" required autocomplete="new-password" class="${inputCls} font-mono" /></div>
-          <div class="sm:col-span-3"><button type="submit" class="w-full px-3 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer">+ Add Staff Member</button></div>
+          <div class="sm:col-span-3"><button type="submit" class="btn btn-primary btn-sm w-full">+ Add Staff Member</button></div>
         </form>
       </section>
 
@@ -109,19 +110,19 @@ function renderStaffTab() {
         <div class="flex flex-wrap items-end justify-between gap-2">
           <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Roles &amp; permissions</h4>
           <form onsubmit="addStaffRole(event)" class="flex flex-wrap items-end gap-2">
-            <div><label for="newRoleName" class="sr-only">New role name</label><input id="newRoleName" type="text" required placeholder="New role name" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" /></div>
-            <div><label for="newRoleCopy" class="sr-only">Copy permissions from</label><select id="newRoleCopy" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"><option value="">Start empty</option>${store.staffRoles.map(r => `<option value="${escapeHTML(r.id)}">Copy ${escapeHTML(r.name)}</option>`).join('')}</select></div>
-            <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 cursor-pointer">+ Add Role</button>
+            <div><label for="newRoleName" class="sr-only">New role name</label><input id="newRoleName" type="text" required placeholder="New role name" class="field field-sm" /></div>
+            <div><label for="newRoleCopy" class="sr-only">Copy permissions from</label><select id="newRoleCopy" class="field field-sm"><option value="">Start empty</option>${store.staffRoles.map(r => `<option value="${escapeHTML(r.id)}">Copy ${escapeHTML(r.name)}</option>`).join('')}</select></div>
+            <button type="submit" class="btn btn-primary btn-sm">+ Add Role</button>
           </form>
         </div>
         <div class="rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse">
-            <thead class="bg-slate-900 text-white text-[11px]"><tr>
+            <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200 text-[11px]"><tr>
               <th class="px-3 py-2 font-semibold">Permission</th>
               ${store.staffRoles.map(r => {
                 const used = store.staffUsers.some(u => u.roleId === r.id);
                 return `<th class="px-3 py-2 font-semibold text-center whitespace-nowrap">${escapeHTML(r.name)}
-                  ${!r.system && !used ? `<button type="button" onclick="deleteStaffRole('${escapeHTML(r.id)}')" class="ml-1 text-rose-300 hover:text-rose-100 cursor-pointer" title="Delete role" aria-label="Delete role ${escapeHTML(r.name)}">✕</button>` : ''}</th>`;
+                  ${!r.system && !used ? `<button type="button" onclick="deleteStaffRole('${escapeHTML(r.id)}')" class="btn btn-link ml-1" title="Delete role" aria-label="Delete role ${escapeHTML(r.name)}">✕</button>` : ''}</th>`;
               }).join('')}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">${permRows}</tbody>
@@ -132,7 +133,7 @@ function renderStaffTab() {
 
       <section class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
         <p class="text-xs text-amber-900">Lost the recovery code? Issue a new one (the old one stops working).</p>
-        <button type="button" onclick="issueNewRecoveryCode()" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-900 bg-white border border-amber-300 hover:bg-amber-100 cursor-pointer">New Recovery Code</button>
+        <button type="button" onclick="issueNewRecoveryCode()" class="btn btn-secondary btn-sm">New Recovery Code</button>
       </section>
     </div>`;
 }
@@ -219,7 +220,7 @@ async function removeStaffUser(userId) {
   if (!u) return;
   if (store.currentUser && store.currentUser.id === userId) return;
   if (wouldRemoveLastAdmin(userId, null, false)) { showNotice('Keep at least one active Administrator.', 'error'); return; }
-  if (!window.confirm(`Remove ${u.name}? Their past audit-log entries are kept.`)) return;
+  if (!await confirmDialog({ title: `Remove ${u.name}?`, message: 'They will no longer be able to sign in. Their past audit-log entries are kept.', confirmText: 'Remove user', danger: true })) return;
   store.staffUsers = store.staffUsers.filter(x => x.id !== userId);
   logAudit(null, 'STAFF', '', '', 0, `Staff member ${u.name} removed`);
   await saveAppSettings();
@@ -265,7 +266,7 @@ async function setAutoLock(minutes) {
 }
 
 async function issueNewRecoveryCode() {
-  if (!window.confirm('Issue a new recovery code? The current one will stop working.')) return;
+  if (!await confirmDialog({ title: 'Issue a new recovery code?', message: 'The current recovery code will stop working straight away.', confirmText: 'Issue new code' })) return;
   store.staffUi.revealCode = await rotateRecoveryCode();
   logAudit(null, 'STAFF', '', '', 0, 'New recovery code issued');
   await saveAppSettings();

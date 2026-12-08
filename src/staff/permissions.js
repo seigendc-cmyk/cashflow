@@ -5,6 +5,7 @@
 import { store } from '../core/store.js';
 import { ADMIN_ROLE_ID, PERMISSIONS } from '../settings/settings-store.js';
 import { showNotice } from '../transactions/lifecycle.js';
+import { tidyNavigation } from '../ui/shell.js';
 
 // ---------------- Permissions ----------------
 function isSignInEnabled() {
@@ -147,6 +148,7 @@ function applyPermissionsToUI(root = document) {
     const allowed = elementAllowed(form.getAttribute('onsubmit'));
     form.querySelectorAll('button[type="submit"]').forEach(b => b.classList.toggle('perm-hidden', !allowed));
   });
+  tidyNavigation();
 }
 
 store.permRaf = 0;

@@ -10,7 +10,11 @@ import { ADMIN_ROLE_ID, saveAppSettings } from '../settings/settings-store.js';
 import { applyPermissionsToUI, getRole, isSignInEnabled } from './permissions.js';
 import { persistSQLiteDatabase } from '../storage/persistence.js';
 import { logAudit } from '../transactions/lifecycle.js';
-import { closeHeaderMenu, escapeHTML } from '../ui/header-menu.js';
+import { escapeHTML } from '../core/format.js';
+import { closeHeaderMenu } from '../ui/shell.js';
+import { closeDialog, isDialogOpen } from '../ui/dialogs.js';
+import { showPage } from '../ui/router.js';
+import { updateShellContext } from '../ui/shell.js';
 
 // ---------------- PIN hashing & sign-in ----------------
 async function hashSecret(secret, salt) {
@@ -50,8 +54,8 @@ function showLockScreen() {
   document.getElementById('recoveryCodeReveal').classList.add('hidden');
   toggleRecoveryForm(false);
   applyCompanyBranding();
-  document.querySelectorAll('#settingsModal, #txRegisterModal, #assetModal, #reportsModal, #transactionModal, #arapModal, #coaModal, #projectModal, #backupModal')
-    .forEach(m => m.classList.add('hidden'));
+  document.querySelectorAll('[data-dialog]').forEach(d => { if (isDialogOpen(d.id)) closeDialog(d.id); });
+  showPage('dashboard');
   hideTxPopoverImmediately();
   closeHeaderMenu();
   screen.classList.remove('hidden');
@@ -123,7 +127,7 @@ async function useRecoveryCode(event) {
   reveal.innerHTML = `
     <p class="text-xs text-slate-700">PIN reset for <b>${escapeHTML(admin.name)}</b>. The old recovery code no longer works. Write down the new one:</p>
     <div class="text-center text-xl font-mono font-bold tracking-widest py-3 rounded-lg bg-amber-50 border border-amber-300">${escapeHTML(fresh)}</div>
-    <button type="button" onclick="showLockScreen()" class="w-full px-4 py-2 rounded-lg text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 cursor-pointer">Continue to sign in</button>`;
+    <button type="button" onclick="showLockScreen()" class="btn btn-primary w-full">Continue to sign in</button>`;
 }
 
 async function rotateRecoveryCode() {
@@ -153,6 +157,7 @@ function refreshUserChip() {
     chip.classList.add('flex');
     document.getElementById('userChipName').textContent = store.currentUser.name;
     document.getElementById('userChipRole').textContent = getRole(store.currentUser.roleId)?.name || '';
+    updateShellContext({ userName: store.currentUser.name });
   } else {
     chip.classList.add('hidden');
     chip.classList.remove('flex');

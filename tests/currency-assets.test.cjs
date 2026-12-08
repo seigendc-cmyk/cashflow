@@ -91,7 +91,7 @@ const NEW = APP;
   await p.evaluate(() => openProjectModal());
   await p.fill('#newProjectName', 'SA branch');
   await p.selectOption('#newProjectCurrency', 'ZAR');
-  await p.click('text=+ Create'); await p.waitForTimeout(400);
+  await p.click('#projectModal button[type=submit]'); await p.waitForTimeout(400);
   r = await p.evaluate(() => ({ cur: state.currency, k: document.getElementById('kpiOpeningCash').textContent, fa: state.fixedAssets.length }));
   check(r.cur === 'ZAR' && r.k === 'R 0.00' && r.fa === 0, 'new project in Rand with an empty asset register');
   await p.evaluate(async () => { await switchProject(state.projects[0].id); });
@@ -105,7 +105,8 @@ const NEW = APP;
 
   // Delete asset
   await p.evaluate(() => openAssetModal());
-  await p.click('#assetListContainer >> text=Delete'); await p.waitForTimeout(300);
+  await p.click('#assetListContainer >> text=Delete'); await p.waitForTimeout(200);
+  await p.click('#confirmOkBtn'); await p.waitForTimeout(300);
   check(await p.evaluate(() => state.fixedAssets.length) === 0, 'asset deleted');
   console.log(errs.length ? errs.join('\n') : 'NO PAGE ERRORS');
   await b.close();

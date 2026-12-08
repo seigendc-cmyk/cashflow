@@ -7,7 +7,8 @@ import { generatePeriods, getDefaultAnchorDate } from '../core/dates.js';
 import { runExpensePreFlightCheck } from '../dashboard/popover.js';
 import { can } from '../staff/permissions.js';
 import { TX_STATUS_META, normalizeEntry } from './lifecycle.js';
-import { escapeHTML } from '../ui/header-menu.js';
+import { escapeHTML } from '../core/format.js';
+import { closeDialog, onDialogDismiss, openDialog } from '../ui/dialogs.js';
 
 // =========================================================================
 // TRANSACTION (RECEIPT / EXPENSE / CAPEX) MODAL & HANDLERS
@@ -48,21 +49,21 @@ function openTransactionModal(type = 'IN') {
   if (type === 'IN') {
     titleEl.textContent = 'Record Cash-In Receipt';
     submitBtn.textContent = 'Record Receipt';
-    submitBtn.className = 'px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm transition cursor-pointer';
+    submitBtn.className = 'btn btn-primary';
     if (partyLabel) partyLabel.textContent = 'Customer (Select Existing or Type New)';
     if (partyInput) partyInput.placeholder = 'Select or type customer name...';
     populatePartyDatalist('txPartyDatalist', 'DEBTOR');
   } else if (type === 'CAPEX') {
     titleEl.textContent = 'Record Capital Expenditure (CAPEX)';
     submitBtn.textContent = 'Record CAPEX';
-    submitBtn.className = 'px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-amber-600 hover:bg-amber-500 shadow-sm transition cursor-pointer';
+    submitBtn.className = 'btn btn-primary';
     if (partyLabel) partyLabel.textContent = 'Supplier / Vendor (Select Existing or Type New)';
     if (partyInput) partyInput.placeholder = 'Select or type supplier/vendor name...';
     populatePartyDatalist('txPartyDatalist', 'CREDITOR');
   } else {
     titleEl.textContent = 'Record Operating Expense (OpEx)';
     submitBtn.textContent = 'Record Expense';
-    submitBtn.className = 'px-5 py-2.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 shadow-sm transition cursor-pointer';
+    submitBtn.className = 'btn btn-primary';
     if (partyLabel) partyLabel.textContent = 'Supplier / Vendor (Select Existing or Type New)';
     if (partyInput) partyInput.placeholder = 'Select or type supplier/vendor name...';
     populatePartyDatalist('txPartyDatalist', 'CREDITOR');
@@ -102,11 +103,11 @@ function openTransactionModal(type = 'IN') {
   if (ratingEl) ratingEl.value = '3';
 
   runExpensePreFlightCheck();
-  document.getElementById('transactionModal').classList.remove('hidden');
+  openDialog('transactionModal', { initialFocus: '#txAmount' });
 }
 
 function closeTransactionModal() {
-  document.getElementById('transactionModal').classList.add('hidden');
+  closeDialog('transactionModal');
 }
 
 function buildProposedModalEntries() {
@@ -173,6 +174,8 @@ function buildProposedModalEntries() {
 
   return proposed.map(normalizeEntry);
 }
+
+onDialogDismiss('transactionModal', () => closeTransactionModal());
 
 export {
   buildProposedModalEntries,

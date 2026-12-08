@@ -14,6 +14,7 @@ for (const suite of suites) {
   const errs = out.split('\n').filter(l => /^FAIL |PAGEERROR|^console:|Error:/.test(l));
   console.log(`${f ? '✗' : '✓'} ${suite}: ${p} passed, ${f} failed`);
   errs.slice(0, 10).forEach(l => console.log('    ' + l));
+  if (crashed) out.trim().split('\n').slice(-6).forEach(l => console.log('    | ' + l));
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

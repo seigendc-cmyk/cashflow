@@ -6,7 +6,7 @@ import { store } from '../core/store.js';
 import { generatePeriods } from '../core/dates.js';
 import { renderApp } from '../dashboard/grid.js';
 import { normalizeEntry, projectedAmount } from '../transactions/lifecycle.js';
-import { formatCurrency } from '../ui/header-menu.js';
+import { formatCurrency } from '../core/format.js';
 
 // =========================================================================
 // CASHFLOW PROJECTION & OVERDRAFT BLOCKING ENGINE

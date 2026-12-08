@@ -30,7 +30,7 @@ const NEW = APP;
     const body = getComputedStyle(document.body);
     return { headerBg: h.backgroundColor, sticky: h.position, bodyBg: body.backgroundColor, display: body.display };
   });
-  check(st.headerBg === 'rgb(2, 6, 23)' && st.sticky === 'sticky' && st.bodyBg === 'rgb(241, 245, 249)' && st.display === 'flex', `Tailwind styles applied (${JSON.stringify(st)})`);
+  check(st.sticky === 'sticky' && st.bodyBg === 'rgb(247, 247, 248)' && /247, 247, 248/.test(st.headerBg), `Tailwind styles applied (${JSON.stringify(st)})`);
 
   // Fonts embedded and used
   await p.evaluate(() => document.fonts.ready);
@@ -68,7 +68,7 @@ const NEW = APP;
     () => p.evaluate(() => openBackupModal()),
     () => p.evaluate(() => { closeBackupModal(); openProjectModal(); }),
     () => p.evaluate(() => document.querySelectorAll('[id$="Modal"]').forEach(m => m.classList.add('hidden'))),
-    () => p.click('#headerHamburgerBtn')
+    () => p.click('#newEntryBtn')
   ];
   for (const s of steps) { try { await s(); } catch (e) { /* step not applicable */ } await p.waitForTimeout(150); await collect(); }
   const missing = await p.evaluate(classes => {

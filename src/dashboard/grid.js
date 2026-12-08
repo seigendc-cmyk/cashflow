@@ -11,7 +11,8 @@ import { renderFinancialReport } from '../reports/reports.js';
 import { getLowCashThreshold } from '../settings/defaults.js';
 import { saveState } from '../storage/database.js';
 import { applyAutomaticDueTransitions, calculateCashPosition } from '../transactions/lifecycle.js';
-import { currencyOptionsHTML, escapeHTML, formatCurrency, formatGridCurrency, getCurrencySymbol } from '../ui/header-menu.js';
+import { currencyOptionsHTML, escapeHTML, formatCurrency, formatGridCurrency, getCurrencySymbol } from '../core/format.js';
+import { updateShellContext } from '../ui/shell.js';
 
 // =========================================================================
 // MAIN SPREADSHEET & DASHBOARD RENDERER
@@ -33,8 +34,9 @@ function renderApp() {
   const activeProj = store.state.projects.find(p => p.id === store.state.activeProjectId);
   const projBadge = document.getElementById('activeProjectBadge');
   if (projBadge) {
-    projBadge.textContent = `Project: ${activeProj ? activeProj.name : 'Default'} • ${store.state.currency} (${getCurrencySymbol().trim()})`;
+    projBadge.textContent = `${activeProj ? activeProj.name : 'this project'} (${store.state.currency})`;
   }
+  updateShellContext({ projectName: activeProj ? activeProj.name : '' });
   document.querySelectorAll('[data-currency-label]').forEach(el => { el.textContent = store.state.currency; });
   const headerCurrencySel = document.getElementById('activeCurrencySelect');
   if (headerCurrencySel) {
@@ -46,21 +48,14 @@ function renderApp() {
   ['DAY', 'WEEK', 'MONTH', 'YEAR'].forEach(g => {
     const btn = document.getElementById(`gran-${g}`);
     if (!btn) return;
-    btn.className = g === store.state.granularity
-      ? 'px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer'
-      : 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 cursor-pointer';
+    btn.setAttribute('aria-pressed', String(g === store.state.granularity));
   });
 
   const modeBF = document.getElementById('mode-BROUGHT_FORWARD_ONLY');
   const modeOP = document.getElementById('mode-OPEN_PLUS_REALISED');
   if (modeBF && modeOP) {
-    if (store.state.liquidityMode === 'BROUGHT_FORWARD_ONLY') {
-      modeBF.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-amber-600 text-white shadow-sm cursor-pointer';
-      modeOP.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 cursor-pointer';
-    } else {
-      modeBF.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-slate-600 cursor-pointer';
-      modeOP.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 text-white shadow-sm cursor-pointer';
-    }
+    modeBF.setAttribute('aria-pressed', String(store.state.liquidityMode === 'BROUGHT_FORWARD_ONLY'));
+    modeOP.setAttribute('aria-pressed', String(store.state.liquidityMode !== 'BROUGHT_FORWARD_ONLY'));
   }
 
   const anchorInput = document.getElementById('anchorDateInput');
@@ -71,10 +66,8 @@ function renderApp() {
 
   const zerosBtn = document.getElementById('toggleZerosBtn');
   if (zerosBtn) {
-    zerosBtn.textContent = store.state.showZeros ? 'Show Zeros: On' : 'Show Zeros: Off';
-    zerosBtn.className = store.state.showZeros
-      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 transition cursor-pointer'
-      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-300 transition cursor-pointer';
+    zerosBtn.textContent = store.state.showZeros ? 'Zeros shown' : 'Zeros hidden';
+    zerosBtn.setAttribute('aria-pressed', String(store.state.showZeros));
   }
 
   const totalProjectedIn = periodSummaries.reduce((sum, p) => sum + p.totalIn, 0);
@@ -117,7 +110,7 @@ function renderApp() {
     }
   }
   const lowKpi = document.getElementById('kpiLowestCash');
-  if (lowKpi) lowKpi.className = `text-xs sm:text-sm font-bold font-mono mt-1.5 truncate ${lowPeriods.length ? 'text-amber-600' : 'text-sky-700'}`;
+  if (lowKpi) lowKpi.className = `stat-value text-base truncate ${lowPeriods.length ? 'text-amber-700' : ''}`;
 
   const cashPos = calculateCashPosition();
   const setKpi = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
@@ -127,10 +120,11 @@ function renderApp() {
   setKpi('kpiCommitmentsSub', `Approved/due payments not yet paid • ${formatCurrency(cashPos.commitmentsIn)} approved receipts pending`);
   setKpi('kpiAvailableCash', formatCurrency(cashPos.availableCash));
   const availEl = document.getElementById('kpiAvailableCash');
-  if (availEl) availEl.className = `text-base sm:text-lg font-bold font-mono mt-1 ${cashPos.availableCash < 0 ? 'text-rose-700' : 'text-emerald-700'}`;
+  if (availEl) availEl.className = `stat-value ${cashPos.availableCash < 0 ? 'text-red-700' : ''}`;
   const counts = {};
   store.state.entries.forEach(e => { counts[e.status] = (counts[e.status] || 0) + 1; });
   const awaiting = (counts.DRAFT || 0) + (counts.PENDING_APPROVAL || 0);
+  updateShellContext({ registerCount: (counts.PENDING_APPROVAL || 0) + (counts.DUE || 0) });
   setKpi('kpiRegisterSub', `${store.state.entries.length} item(s) • ${counts.PENDING_APPROVAL || 0} pending approval • ${counts.DUE || 0} due${awaiting ? ` • ${awaiting} not in projection` : ''}`);
 
   const regModalEl = document.getElementById('txRegisterModal');
@@ -142,17 +136,17 @@ function renderApp() {
   // Render Table Header
   const thead = document.getElementById('gridTableHead');
   thead.innerHTML = `
-    <tr class="bg-slate-900 text-white text-xs">
-      <th class="sticky left-0 z-30 bg-slate-900 px-4 py-3 font-semibold min-w-[260px] border-r border-slate-700">
+    <tr class="bg-zinc-50 text-zinc-600 border-b border-zinc-200 text-xs">
+      <th class="sticky left-0 z-30 bg-zinc-50 px-4 py-3 font-semibold min-w-[260px] border-r border-zinc-200">
         Chart of Accounts / Line Item
       </th>
       ${periods.map(p => `
-        <th class="px-3 py-2.5 text-right font-semibold min-w-[125px] border-r border-slate-800">
+        <th class="px-3 py-2.5 text-right font-semibold min-w-[125px] border-r border-zinc-200">
           <div>${escapeHTML(p.label)}</div>
           <div class="text-[10px] font-mono font-normal text-slate-400">${p.startStr.slice(5)}</div>
         </th>
       `).join('')}
-      <th class="px-4 py-3 text-right font-bold min-w-[135px] bg-slate-950">
+      <th class="px-4 py-3 text-right font-bold min-w-[135px] bg-zinc-200">
         Horizon Total
       </th>
     </tr>
@@ -177,7 +171,7 @@ function renderApp() {
                 onchange="handleOpeningBalanceCommit(this)"
                 onkeydown="if(event.key==='Enter'){this.blur();}"
                 aria-label="Period 1 Opening Balance"
-                class="w-full text-right font-mono text-xs font-bold text-slate-900 px-2 py-1 rounded border border-slate-300 focus:outline-none focus:ring-2 focus:ring-sky-500 ${errCls}" />
+                class="field field-sm w-full font-mono" />
             </td>
           `;
         }
@@ -404,7 +398,7 @@ function renderApp() {
     <tr class="bg-rose-100/85 border-y border-rose-300 font-bold text-xs text-rose-950">
       <td class="sticky left-0 z-10 bg-rose-100 px-4 py-2.5 border-r border-rose-300">Total Cash-Outs (OpEx + CAPEX)</td>
       ${periodSummaries.map(ps => `
-        <td class="px-3 py-2.5 text-right font-mono border-r border-rose-200 ${ps.isOverdraft ? 'bg-rose-600 text-white' : ''}">
+        <td class="px-3 py-2.5 text-right font-mono border-r border-rose-200 ${ps.isOverdraft ? 'bg-red-50 text-red-700 font-semibold' : ''}">
           ${formatGridCurrency(ps.totalOut)}
         </td>
       `).join('')}
@@ -424,15 +418,15 @@ function renderApp() {
         ${formatGridCurrency(totalProjectedIn - totalProjectedOut)}
       </td>
     </tr>
-    <tr class="bg-slate-900 text-white font-bold text-xs">
-      <td class="sticky left-0 z-10 bg-slate-900 px-4 py-3 border-r border-slate-700">Closing Cash Balance</td>
+    <tr class="bg-zinc-100 text-zinc-900 font-bold text-xs border-t-2 border-zinc-300">
+      <td class="sticky left-0 z-10 bg-zinc-100 px-4 py-3 border-r border-zinc-200">Closing Cash Balance</td>
       ${periodSummaries.map(ps => `
-        <td class="px-3 py-3 text-right font-mono border-r border-slate-800 ${ps.isOverdraft ? 'bg-rose-700 text-white' : (lowCashLevel > 0 && ps.closingBalance < lowCashLevel ? 'bg-amber-500 text-slate-950' : 'text-emerald-300')}"
+        <td class="px-3 py-3 text-right font-mono border-r border-zinc-200 ${ps.isOverdraft ? 'bg-red-50 text-red-700' : (lowCashLevel > 0 && ps.closingBalance < lowCashLevel ? 'bg-amber-50 text-amber-800' : 'text-emerald-700')}"
             ${!ps.isOverdraft && lowCashLevel > 0 && ps.closingBalance < lowCashLevel ? `title="Below the low-cash warning level of ${formatCurrency(lowCashLevel)}"` : ''}>
           ${formatGridCurrency(ps.closingBalance)}
         </td>
       `).join('')}
-      <td class="px-4 py-3 text-right font-mono text-emerald-300 bg-slate-950">
+      <td class="px-4 py-3 text-right font-mono text-emerald-700 bg-zinc-200">
         ${formatGridCurrency(endingCash)}
       </td>
     </tr>

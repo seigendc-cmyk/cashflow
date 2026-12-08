@@ -9,7 +9,8 @@ import { getDefaultPrintProfile, populatePrintProfileSelect, printProfileCSS } f
 import { calculateProjection } from '../projection/engine.js';
 import { companyPrintHeaderHTML } from '../settings/branding.js';
 import { TX_STATUS_META, projectedAmount, round2, showNotice, statusBadgeHTML, todayISO } from '../transactions/lifecycle.js';
-import { escapeHTML, formatCurrency, formatGridCurrency } from '../ui/header-menu.js';
+import { escapeHTML, formatCurrency, formatGridCurrency } from '../core/format.js';
+import { showPage } from '../ui/router.js';
 
 // =========================================================================
 // FINANCIAL REPORTS & CASH / BANK REPORTS ENGINE
@@ -18,11 +19,11 @@ function openReportsModal(tab = 'CASH_BANK') {
   store.activeReportTab = tab || 'CASH_BANK';
   populatePrintProfileSelect();
   switchReportTab(store.activeReportTab);
-  document.getElementById('reportsModal').classList.remove('hidden');
+  showPage('reports');
 }
 
 function closeReportsModal() {
-  document.getElementById('reportsModal').classList.add('hidden');
+  showPage('dashboard');
 }
 
 function switchReportTab(tab) {
@@ -31,9 +32,7 @@ function switchReportTab(tab) {
   tabs.forEach(t => {
     const btn = document.getElementById(`rep-tab-${t}`);
     if (!btn) return;
-    btn.className = t === store.activeReportTab
-      ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white shadow-sm transition cursor-pointer'
-      : 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 transition cursor-pointer';
+    btn.setAttribute('aria-selected', String(t === store.activeReportTab));
   });
   renderFinancialReport();
 }
@@ -93,9 +92,9 @@ function renderFinancialReport() {
             <div class="text-[11px] font-semibold uppercase text-rose-700">Total Disbursements</div>
             <div class="text-base font-bold font-mono text-rose-700 mt-1">${formatCurrency(totalOut)}</div>
           </div>
-          <div class="p-3.5 rounded-xl bg-slate-900 text-white">
+          <div class="p-3.5 rounded-xl border border-zinc-300 bg-white text-zinc-900">
             <div class="text-[11px] font-semibold uppercase text-slate-400">Closing Bank</div>
-            <div class="text-base font-bold font-mono text-emerald-300 mt-1">${formatCurrency(closingCash)}</div>
+            <div class="text-base font-bold font-mono text-emerald-700 mt-1">${formatCurrency(closingCash)}</div>
           </div>
           <div class="p-3.5 rounded-xl bg-teal-50/70 border border-teal-200">
             <div class="text-[11px] font-semibold uppercase text-teal-800">Coverage &amp; Peak Load</div>
@@ -105,7 +104,7 @@ function renderFinancialReport() {
 
         <div class="rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-900 text-white">
+            <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200">
               <tr>
                 <th class="px-3.5 py-2.5 font-semibold">Period</th>
                 <th class="px-3.5 py-2.5 font-semibold">Date Window</th>
@@ -220,7 +219,7 @@ function renderFinancialReport() {
 
         <div class="rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-900 text-white">
+            <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200">
               <tr>
                 <th class="px-3.5 py-2.5 font-semibold">Value Date</th>
                 <th class="px-3.5 py-2.5 font-semibold">Class</th>
@@ -319,7 +318,7 @@ function renderFinancialReport() {
 
         <div class="rounded-xl border border-slate-200 overflow-hidden">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-900 text-white">
+            <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200">
               <tr>
                 <th class="px-4 py-2.5 font-semibold w-28">COA Code</th>
                 <th class="px-4 py-2.5 font-semibold">Account / Category</th>
@@ -337,9 +336,9 @@ function renderFinancialReport() {
                 <td class="px-4 py-2.5 text-right font-mono text-slate-600">${totalIn > 0 ? ((operatingSurplus / totalIn) * 100).toFixed(1) + '%' : '—'}</td>
               </tr>
               ${renderCOABlock('CAPEX', '3. CAPITAL EXPENDITURES (CAPEX)', { headerBg: 'bg-amber-50', headerText: 'text-amber-900' })}
-              <tr class="bg-slate-900 text-white font-bold text-xs">
+              <tr class="bg-zinc-100 text-zinc-900 font-bold text-xs border-t-2 border-zinc-300">
                 <td colspan="3" class="px-4 py-3">NET CASH GENERATED AFTER CAPEX</td>
-                <td class="px-4 py-3 text-right font-mono ${netAfterCapex >= 0 ? 'text-emerald-300' : 'text-rose-300'}">${formatCurrency(netAfterCapex)}</td>
+                <td class="px-4 py-3 text-right font-mono ${netAfterCapex >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatCurrency(netAfterCapex)}</td>
                 <td class="px-4 py-3 text-right font-mono text-slate-400">—</td>
               </tr>
             </tbody>
@@ -393,7 +392,7 @@ function renderFinancialReport() {
         </div>
         <div class="rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse">
-            <thead class="bg-slate-900 text-white"><tr>
+            <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200"><tr>
               <th class="px-3 py-2 font-semibold">Asset</th><th class="px-3 py-2 font-semibold">CAPEX account</th><th class="px-3 py-2 font-semibold">Purchased</th>
               <th class="px-3 py-2 text-right font-semibold">Cost</th><th class="px-3 py-2 text-right font-semibold">Residual</th><th class="px-3 py-2 text-right font-semibold">Life</th>
               <th class="px-3 py-2 text-right font-semibold">Accum. dep. today</th><th class="px-3 py-2 text-right font-semibold">Book value today</th>
@@ -456,23 +455,23 @@ function renderFinancialReport() {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
-            <div class="text-[11px] font-semibold uppercase text-indigo-700">Total Open Debtors (AR)</div>
-            <div class="text-base font-bold font-mono text-indigo-900 mt-1">${formatCurrency(arAging.totalOpen)} <span class="text-xs font-normal text-indigo-600">(${arAging.count} items)</span></div>
+          <div class="p-3.5 rounded-xl bg-zinc-50/70 border border-zinc-200">
+            <div class="text-[11px] font-semibold uppercase text-zinc-700">Total Open Debtors (AR)</div>
+            <div class="text-base font-bold font-mono text-zinc-900 mt-1">${formatCurrency(arAging.totalOpen)} <span class="text-xs font-normal text-zinc-600">(${arAging.count} items)</span></div>
           </div>
           <div class="p-3.5 rounded-xl bg-purple-50/70 border border-purple-200">
             <div class="text-[11px] font-semibold uppercase text-purple-700">Total Open Creditors (AP)</div>
             <div class="text-base font-bold font-mono text-purple-900 mt-1">${formatCurrency(apAging.totalOpen)} <span class="text-xs font-normal text-purple-600">(${apAging.count} items)</span></div>
           </div>
-          <div class="p-3.5 rounded-xl bg-slate-900 text-white">
+          <div class="p-3.5 rounded-xl border border-zinc-300 bg-white text-zinc-900">
             <div class="text-[11px] font-semibold uppercase text-slate-400">Net AR / AP Position</div>
-            <div class="text-base font-bold font-mono ${netWorkingCapital >= 0 ? 'text-emerald-300' : 'text-amber-300'} mt-1">${formatCurrency(netWorkingCapital)}</div>
+            <div class="text-base font-bold font-mono ${netWorkingCapital >= 0 ? 'text-emerald-700' : 'text-amber-700'} mt-1">${formatCurrency(netWorkingCapital)}</div>
           </div>
         </div>
 
         <div class="rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-900 text-white">
+            <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200">
               <tr>
                 <th class="px-4 py-2.5 font-semibold">Ledger Category</th>
                 <th class="px-4 py-2.5 text-right font-semibold">Not Yet Due (Current)</th>
@@ -484,12 +483,12 @@ function renderFinancialReport() {
             </thead>
             <tbody class="divide-y divide-slate-200">
               <tr>
-                <td class="px-4 py-3 font-bold text-indigo-800">Debtors (Accounts Receivable)</td>
+                <td class="px-4 py-3 font-bold text-zinc-800">Debtors (Accounts Receivable)</td>
                 <td class="px-4 py-3 text-right font-mono">${formatCurrency(arAging.current)}</td>
                 <td class="px-4 py-3 text-right font-mono">${formatCurrency(arAging.d1_30)}</td>
                 <td class="px-4 py-3 text-right font-mono text-amber-700">${formatCurrency(arAging.d31_60)}</td>
                 <td class="px-4 py-3 text-right font-mono text-rose-700 font-semibold">${formatCurrency(arAging.d60_plus)}</td>
-                <td class="px-4 py-3 text-right font-mono font-bold text-indigo-900 bg-indigo-50/40">${formatCurrency(arAging.totalOpen)}</td>
+                <td class="px-4 py-3 text-right font-mono font-bold text-zinc-900 bg-zinc-50/40">${formatCurrency(arAging.totalOpen)}</td>
               </tr>
               <tr>
                 <td class="px-4 py-3 font-bold text-purple-800">Creditors (Accounts Payable)</td>

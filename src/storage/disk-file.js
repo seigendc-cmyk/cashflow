@@ -7,6 +7,7 @@ import { loadDatabaseFromBytes } from '../backup/backup.js';
 import { can } from '../staff/permissions.js';
 import { DISK_HANDLE_KEY, SAFETY_COPY_KEY, bytesEqual, disk, idbDelete, idbGet, idbPut, persistSQLiteDatabase, sqliteIsHealthy, summarizeDatabase } from './persistence.js';
 import { showNotice } from '../transactions/lifecycle.js';
+import { closeDialog, onDialogDismiss, openDialog } from '../ui/dialogs.js';
 
 // -------------------------------------------------------------------------
 // LINKED DISK FILE (File System Access API — Chrome / Edge)
@@ -229,12 +230,11 @@ function openDiskConflictModal() {
   const useFileBtn = document.getElementById('diskUseFileBtn');
   useFileBtn.disabled = !c.fileReadable;
   useFileBtn.classList.toggle('opacity-50', !c.fileReadable);
-  modal.classList.remove('hidden');
+  openDialog('diskConflictModal');
 }
 
 function closeDiskConflictModal() {
-  const modal = document.getElementById('diskConflictModal');
-  if (modal) modal.classList.add('hidden');
+  closeDialog('diskConflictModal');
 }
 
 async function resolveDiskConflict(choice) {
@@ -322,16 +322,16 @@ function renderDiskStatus() {
   const savedTime = disk.lastSavedAt ? disk.lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 
   if (chip) {
-    const base = 'items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold border cursor-pointer max-w-[220px]';
+    const base = 'btn btn-secondary btn-sm max-w-[220px]';
     const states = {
-      connected: ['bg-slate-900 border-emerald-600/60 text-emerald-300', `<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span><span class="truncate">Saved to file${savedTime ? ' ' + savedTime : ''}</span>`, 'openBackupModal()'],
-      'needs-permission': ['bg-amber-500 border-amber-400 text-slate-900', '<span class="truncate">Reconnect data file</span>', 'reconnectDiskFile()'],
-      conflict: ['bg-amber-500 border-amber-400 text-slate-900', '<span class="truncate">Choose copy to keep</span>', 'openDiskConflictModal()'],
-      error: ['bg-rose-600 border-rose-500 text-white', '<span class="truncate">File save failed</span>', 'reconnectDiskFile()']
+      connected: ['', `<span class="dot bg-emerald-600"></span><span class="truncate">Saved to file${savedTime ? ' ' + savedTime : ''}</span>`, 'openBackupModal()'],
+      'needs-permission': ['', '<span class="dot bg-amber-500"></span><span class="truncate">Reconnect data file</span>', 'reconnectDiskFile()'],
+      conflict: ['', '<span class="dot bg-amber-500"></span><span class="truncate">Choose copy to keep</span>', 'openDiskConflictModal()'],
+      error: ['', '<span class="dot bg-red-600"></span><span class="truncate">File save failed</span>', 'reconnectDiskFile()']
     };
     const st = states[disk.status];
     if (st) {
-      chip.className = `flex ${base} ${st[0]}`;
+      chip.className = `${base} ${st[0]}`;
       chip.innerHTML = st[1];
       chip.setAttribute('onclick', st[2]);
       chip.title = disk.status === 'connected' ? `Every change is saved to ${disk.name}` : (disk.error || disk.name);
@@ -344,15 +344,15 @@ function renderDiskStatus() {
     let html = '';
     if (disk.status === 'needs-permission') {
       html = `<span>Your data file <b>${name}</b> is linked, but Chrome needs your OK again before LedgerFlow can save to it. Changes are still kept in the browser.</span>
-        <button type="button" onclick="reconnectDiskFile()" class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Reconnect</button>`;
+        <button type="button" onclick="reconnectDiskFile()" class="btn btn-secondary btn-sm shrink-0">Reconnect</button>`;
     } else if (disk.status === 'conflict') {
       html = `<span>The file <b>${name}</b> was changed outside this browser. Saving to it is paused until you choose which copy to keep.</span>
-        <button type="button" onclick="openDiskConflictModal()" class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Choose</button>`;
+        <button type="button" onclick="openDiskConflictModal()" class="btn btn-secondary btn-sm shrink-0">Choose</button>`;
     } else if (disk.status === 'error') {
       html = `<span>Could not save to <b>${name}</b>: ${escapeHTMLSafe(disk.error)} Changes are still kept in the browser.</span>
         <span class="shrink-0 flex gap-2">
-          <button type="button" onclick="reconnectDiskFile()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer">Try again</button>
-          <button type="button" onclick="linkDiskFile()" class="px-3 py-1.5 rounded-lg bg-white border border-amber-400 font-semibold cursor-pointer">Choose a new file</button>
+          <button type="button" onclick="reconnectDiskFile()" class="btn btn-secondary btn-sm">Try again</button>
+          <button type="button" onclick="linkDiskFile()" class="btn btn-ghost btn-sm">Choose a new file</button>
         </span>`;
     }
     banner.innerHTML = html;
@@ -386,6 +386,8 @@ window.addEventListener('beforeunload', e => {
     e.returnValue = '';
   }
 });
+
+onDialogDismiss('diskConflictModal', () => resolveDiskConflict('later'));
 
 export {
   SQLITE_PICKER_TYPES,
