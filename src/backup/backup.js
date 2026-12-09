@@ -17,6 +17,7 @@ import { persistSQLiteDatabase, updateSQLiteStatusBadge } from '../storage/persi
 import { logAudit, showNotice } from '../transactions/lifecycle.js';
 import { showPage } from '../ui/router.js';
 import { confirmDialog } from '../ui/dialogs.js';
+import { getActiveView, viewLabel } from '../projection/views.js';
 
 // =========================================================================
 // BACKUP & RESTORE MANAGER
@@ -119,9 +120,11 @@ async function handleImportSQLiteFile(event) {
 }
 
 function exportCSV() {
-  const { periods, cellTotals, periodSummaries } = calculateProjection();
+  const view = getActiveView();
+  const { periods, cellTotals, periodSummaries } = calculateProjection(undefined, undefined, undefined, view);
   const activeProj = store.state.projects.find(p => p.id === store.state.activeProjectId);
   const lines = [];
+  lines.push(['View', `"${viewLabel(view)}"`].join(','));
   lines.push(['Level', 'Account Code', 'Line Item', 'Type', ...periods.map(p => p.label), 'Total'].join(','));
   lines.push(['', '', 'Opening Cash Balance', 'BALANCE', ...periodSummaries.map(ps => ps.openingBalance.toFixed(2)), store.state.initialOpeningBalance.toFixed(2)].join(','));
 

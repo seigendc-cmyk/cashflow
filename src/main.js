@@ -2,6 +2,7 @@
  * LedgerFlow entry point.
  */
 import './styles/main.css';
+import './ui/input-guard.js';
 import { installGlobalBridge } from './app/global-bridge.js';
 import './core/store.js';
 import './transactions/lifecycle.js';

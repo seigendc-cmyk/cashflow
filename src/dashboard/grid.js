@@ -13,6 +13,8 @@ import { saveState } from '../storage/database.js';
 import { applyAutomaticDueTransitions, calculateCashPosition } from '../transactions/lifecycle.js';
 import { currencyOptionsHTML, escapeHTML, formatCurrency, formatGridCurrency, getCurrencySymbol } from '../core/format.js';
 import { updateShellContext } from '../ui/shell.js';
+import { getActiveView, isDefaultView } from '../projection/views.js';
+import { renderViewFilters } from '../ui/view-filter.js';
 
 // =========================================================================
 // MAIN SPREADSHEET & DASHBOARD RENDERER
@@ -21,8 +23,13 @@ function renderApp() {
   if (applyAutomaticDueTransitions()) {
     saveState();
   }
-  const projection = calculateProjection();
+  const view = getActiveView();
+  const planningView = isDefaultView(view);
+  const projection = calculateProjection(undefined, undefined, undefined, view);
   const { periods, cellTotals, periodSummaries } = projection;
+  // Low-cash warnings always follow the planning projection
+  const planning = planningView ? projection : calculateProjection();
+  renderViewFilters();
 
   // Sync project dropdown & badge
   const projSelect = document.getElementById('projectSwitcherSelect');
@@ -99,7 +106,7 @@ function renderApp() {
   document.getElementById('kpiClosingCash').textContent = formatCurrency(endingCash);
   document.getElementById('kpiLowestCash').textContent = `${formatCurrency(lowestSummary.closingBalance)} (${lowestSummary.period.label})`;
   const lowCashLevel = getLowCashThreshold();
-  const lowPeriods = lowCashLevel > 0 ? periodSummaries.filter(ps => ps.closingBalance < lowCashLevel) : [];
+  const lowPeriods = lowCashLevel > 0 ? planning.periodSummaries.filter(ps => ps.closingBalance < lowCashLevel) : [];
   const lowBanner = document.getElementById('lowCashBanner');
   if (lowBanner) {
     if (lowPeriods.length) {
@@ -244,7 +251,7 @@ function renderApp() {
                       ${statusDots}
                     </span>
                   ` : ''}
-                  <input type="number" step="0.01" min="0"
+                  <input type="number" step="0.01" min="0" ${planningView ? '' : 'readonly tabindex="-1" title="Switch to the planning view (Actual + committed + forecast, cash basis) to edit"'}
                     value="${cellValStr}"
                     onchange="handleCellCommit('${acc.id}', ${pIdx}, this)"
                     onkeydown="if(event.key==='Enter'){this.blur();}"
@@ -419,7 +426,7 @@ function renderApp() {
       </td>
     </tr>
     <tr class="bg-zinc-100 text-zinc-900 font-bold text-xs border-t-2 border-zinc-300">
-      <td class="sticky left-0 z-10 bg-zinc-100 px-4 py-3 border-r border-zinc-200">Closing Cash Balance</td>
+      <td class="sticky left-0 z-10 bg-zinc-100 px-4 py-3 border-r border-zinc-200">${view.basis === 'ACCRUAL' ? 'Closing position (accrual)' : planningView ? 'Closing Cash Balance' : 'Closing Cash Balance (this view)'}</td>
       ${periodSummaries.map(ps => `
         <td class="px-3 py-3 text-right font-mono border-r border-zinc-200 ${ps.isOverdraft ? 'bg-red-50 text-red-700' : (lowCashLevel > 0 && ps.closingBalance < lowCashLevel ? 'bg-amber-50 text-amber-800' : 'text-emerald-700')}"
             ${!ps.isOverdraft && lowCashLevel > 0 && ps.closingBalance < lowCashLevel ? `title="Below the low-cash warning level of ${formatCurrency(lowCashLevel)}"` : ''}>

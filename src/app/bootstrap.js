@@ -15,6 +15,7 @@ import { fmtStamp, restoreDiskLink } from '../storage/disk-file.js';
 import { loadBinaryFromStorage, updateSQLiteStatusBadge } from '../storage/persistence.js';
 import { showNotice } from '../transactions/lifecycle.js';
 import { initRouter } from '../ui/router.js';
+import { initPWA } from './pwa.js';
 
 async function bootstrapSQLiteApp() {
   try {
@@ -77,9 +78,20 @@ function initAdminLayer() {
   if (isSignInEnabled() && !store.currentUser) showLockScreen();
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  bootstrapSQLiteApp();
-});
+// Start once the page is parsed. If that has already happened (possible with
+// the dev server's module loading), start straight away: waiting for an
+// event that has already fired would leave a blank page.
+function startApp() {
+  try { initPWA(); } catch (e) { console.warn('PWA setup skipped:', e); }
+  bootstrapSQLiteApp()
+    .then(() => { window.__lfBooted = true; })
+    .catch(err => {
+      console.error('LedgerFlow failed to start:', err);
+      if (typeof window.__lfBootFailed === 'function') window.__lfBootFailed(err);
+    });
+}
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', startApp, { once: true });
+else startApp();
 
 export {
   bootstrapSQLiteApp,

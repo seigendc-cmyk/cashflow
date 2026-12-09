@@ -9,6 +9,7 @@ import { calculateProjection, dismissOverdraftBanner, showOverdraftBanner } from
 import { saveState } from '../storage/database.js';
 import { INLINE_EDITABLE_STATUSES, logAudit, normalizeEntry, projectedAmount, round2, showNotice } from '../transactions/lifecycle.js';
 import { formatCurrency } from '../core/format.js';
+import { isDefaultView } from '../projection/views.js';
 
 // =========================================================================
 // TOOLBAR CONTROLS & INLINE CELL EDITING HANDLERS
@@ -56,6 +57,7 @@ function toggleGroupCollapse(groupId) {
 }
 
 async function handleCellCommit(accountId, periodIndex, inputEl) {
+  if (!isDefaultView()) { renderApp(); return; }
   const periods = generatePeriods();
   const period = periods[periodIndex];
   if (!period) return;

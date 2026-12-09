@@ -72,7 +72,9 @@ function tinyPng() { // 2x2 red PNG
   await p.screenshot({ path: S + '/lowcash.png' });
   r = await p.evaluate(() => { openARAPModal('DEBTOR'); resetARAPForm(); const v = document.getElementById('arapDueDate').value; closeARAPModal(); return v; });
   const exp = new Date(); exp.setDate(exp.getDate() + 14);
-  check(r === exp.toISOString().slice(0, 10), 'invoice due date pre-filled with 14-day terms');
+  // Local calendar date, like the app (toISOString() would give the UTC date)
+  const localISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  check(r === localISO(exp), `invoice due date pre-filled with 14-day terms (${r})`);
   await p.evaluate(() => openProjectModal());
   await p.fill('#newProjectName', 'Cape Town');
   await p.click('#projectModal button[type="submit"]'); await p.waitForTimeout(400);

@@ -11,6 +11,7 @@ import { saveState } from '../storage/database.js';
 import { buildProposedModalEntries, closeTransactionModal } from '../transactions/entry-form.js';
 import { TX_STATUS_META, getOutstanding, logAudit, projectedAmount, showNotice, statusBadgeHTML } from '../transactions/lifecycle.js';
 import { escapeHTML, formatCurrency } from '../core/format.js';
+import { isDefaultView } from '../projection/views.js';
 
 // =========================================================================
 // HOVER POPOVER FOR TRANSACTION NOTES & TASK RATING
@@ -24,6 +25,8 @@ function getEntriesForAccountAndPeriod(accountId, period) {
 }
 
 function handleCellMouseEnter(event, accountId, periodIndex) {
+  // Cell details list planning-view items; other views show totals only.
+  if (!isDefaultView()) return;
   cancelHideTxPopover();
   const periods = generatePeriods();
   const period = periods[periodIndex];

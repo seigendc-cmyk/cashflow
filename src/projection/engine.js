@@ -7,11 +7,15 @@ import { generatePeriods } from '../core/dates.js';
 import { renderApp } from '../dashboard/grid.js';
 import { normalizeEntry, projectedAmount } from '../transactions/lifecycle.js';
 import { formatCurrency } from '../core/format.js';
+import { isDefaultView, viewLines } from './views.js';
 
 // =========================================================================
 // CASHFLOW PROJECTION & OVERDRAFT BLOCKING ENGINE
 // =========================================================================
-function calculateProjection(entriesList = store.state.entries, openingBal = store.state.initialOpeningBalance, liquidityMode = store.state.liquidityMode) {
+// view: omit (or pass the default view) for the planning projection used by
+// overdraft checks and grid editing; pass getActiveView() to follow the
+// view chosen on the dashboard and in reports.
+function calculateProjection(entriesList = store.state.entries, openingBal = store.state.initialOpeningBalance, liquidityMode = store.state.liquidityMode, view = null) {
   const periods = generatePeriods();
   const cellTotals = {};
   store.state.accounts.forEach(acc => {
@@ -20,8 +24,18 @@ function calculateProjection(entriesList = store.state.entries, openingBal = sto
 
   const accountMap = new Map(store.state.accounts.map(a => [a.id, a]));
   const candidateEntries = Array.isArray(entriesList) ? entriesList : [];
+  const useView = view && !isDefaultView(view);
 
-  for (const rawEntry of candidateEntries) {
+  if (useView) {
+    for (const line of viewLines(candidateEntries, view, periods)) {
+      const acc = accountMap.get(line.accountId);
+      if (!acc || acc.level !== 2) continue;
+      const pIdx = periods.findIndex(p => line.date >= p.startStr && line.date <= p.endStr);
+      if (pIdx !== -1) cellTotals[acc.id][pIdx] = Math.round((cellTotals[acc.id][pIdx] + line.amount) * 100) / 100;
+    }
+  }
+
+  for (const rawEntry of (useView ? [] : candidateEntries)) {
     const entry = normalizeEntry(rawEntry);
     const acc = accountMap.get(entry.accountId);
     if (!acc || acc.level !== 2) continue;

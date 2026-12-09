@@ -107,6 +107,7 @@ function resetARAPForm() {
   const defaultDate = addDaysISO(todayISO(), store.appSettings.defaults.arapTermsDays);
   document.getElementById('arapDueDate').value = defaultDate;
   document.getElementById('arapExpectedDate').value = defaultDate;
+  document.getElementById('arapInvoiceDate').value = todayISO();
   document.getElementById('arapNotes').value = '';
   document.getElementById('arapAutoProjectCheck').checked = true;
 
@@ -144,6 +145,7 @@ function buildCandidateARAPFromForm() {
   const totalAmount = Math.round((parseFloat(document.getElementById('arapTotalAmount').value) || 0) * 100) / 100;
   const dueDate = document.getElementById('arapDueDate').value;
   const expectedDate = document.getElementById('arapExpectedDate').value || dueDate;
+  const invoiceDate = document.getElementById('arapInvoiceDate').value || todayISO();
   const autoProject = document.getElementById('arapAutoProjectCheck').checked;
   const notes = document.getElementById('arapNotes').value.trim();
 
@@ -163,6 +165,7 @@ function buildCandidateARAPFromForm() {
     settledAmount,
     dueDate: dueDate || expectedDate,
     expectedDate,
+    invoiceDate,
     autoProject,
     notes,
     createdAt: existing?.createdAt || new Date().toISOString()
@@ -237,6 +240,7 @@ function editARAPItem(id) {
   document.getElementById('arapTotalAmount').value = Number(item.totalAmount).toFixed(2);
   document.getElementById('arapDueDate').value = item.dueDate;
   document.getElementById('arapExpectedDate').value = item.expectedDate;
+  document.getElementById('arapInvoiceDate').value = item.invoiceDate || (item.createdAt ? String(item.createdAt).slice(0, 10) : todayISO());
   document.getElementById('arapNotes').value = item.notes || '';
   document.getElementById('arapAutoProjectCheck').checked = !!item.autoProject;
   document.getElementById('arapFormHeading').textContent = item.kind === 'DEBTOR' ? 'Edit Debtor Invoice' : 'Edit Creditor Bill';
@@ -424,6 +428,7 @@ function renderARAPLedger() {
         </td>
         <td class="px-3.5 py-2.5 font-mono ${isOverdue ? 'text-rose-600 font-bold' : 'text-slate-700'}">
           ${escapeHTML(item.dueDate)}${isOverdue ? ' (Overdue)' : ''}
+          ${item.invoiceDate ? `<div class="text-[10px] font-normal text-slate-500">Invoiced ${escapeHTML(item.invoiceDate)}</div>` : ''}
         </td>
         <td class="px-3.5 py-2.5 font-mono text-slate-800 font-medium">${escapeHTML(item.expectedDate)}</td>
         <td class="px-3.5 py-2.5 text-right font-mono text-slate-700">${formatCurrency(total)}</td>

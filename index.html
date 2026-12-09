@@ -4,7 +4,57 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light" />
+  <meta name="theme-color" content="#18181b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LedgerFlow" />
   <title>LedgerFlow — Cashflow &amp; Liquidity</title>
+  <script>
+    // Start-up watchdog: if the app has not started after a while, show why
+    // instead of a blank page. Plain script so it runs even if modules fail.
+    (function () {
+      var errors = [];
+      var shown = false;
+      function note(msg) { if (msg && errors.indexOf(msg) === -1) errors.push(String(msg)); }
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (t && t !== window && (t.src || t.href)) note('Could not load ' + (t.src || t.href));
+        else note(e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+        if (!window.__lfBooted) setTimeout(check, 3000);
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason; note(r && (r.stack || r.message) || String(r));
+        if (!window.__lfBooted) setTimeout(check, 3000);
+      });
+      window.__lfBootFailed = function (err) { note(err && (err.stack || err.message) || String(err)); show(); };
+      function check() { if (!window.__lfBooted) show(); }
+      function show() {
+        if (shown || window.__lfBooted || !document.body) return;
+        shown = true;
+        var fileSource = location.protocol === 'file:' && document.querySelector('script[src$="/src/main.js"]');
+        var tips = fileSource
+          ? ['This is the source page, which only works through the dev server.',
+             'In PowerShell, in D:\\ledgerflow, run:  npm run dev',
+             'Then open the http://localhost:... address it prints (normally http://localhost:5173/).',
+             'Or open the built app instead: dist\\cashflow_manager.html']
+          : ['Press Ctrl+F5 to reload. If this stays, copy the details below and send them.',
+             location.protocol.indexOf('http') === 0 ? 'Check the terminal running "npm run dev" for red errors too.' : ''];
+        var box = document.createElement('div');
+        box.id = 'bootFailure';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#fff;color:#18181b;font:14px/1.5 system-ui,sans-serif;padding:40px;overflow:auto';
+        var h = document.createElement('h1'); h.textContent = 'LedgerFlow did not start'; h.style.cssText = 'font-size:22px;font-weight:600;margin:0 0 12px';
+        box.appendChild(h);
+        tips.forEach(function (t) { if (!t) return; var p = document.createElement('p'); p.textContent = t; p.style.margin = '4px 0'; box.appendChild(p); });
+        var ta = document.createElement('textarea');
+        ta.readOnly = true; ta.id = 'bootFailureDetails';
+        ta.style.cssText = 'display:block;width:100%;max-width:960px;height:220px;margin-top:16px;font:12px/1.4 ui-monospace,monospace;border:1px solid #d4d4d8;border-radius:8px;padding:10px';
+        ta.value = 'Address: ' + location.href + '\nBrowser: ' + navigator.userAgent + '\n\n' + (errors.length ? errors.join('\n\n') : 'No error was reported; the app simply did not finish starting.');
+        box.appendChild(ta);
+        document.body.appendChild(box);
+      }
+      setTimeout(check, location.protocol === 'file:' && document.querySelector('script[src$="/src/main.js"]') ? 1500 : 15000);
+    })();
+  </script>
   <script type="module" src="/src/main.js"></script>
 </head>
 <body class="min-h-screen">
@@ -98,6 +148,10 @@
         </div>
         <button type="button" onclick="lockApp()" class="btn btn-ghost btn-sm ml-auto" title="Lock the app and return to sign-in">Lock</button>
       </div>
+      <button type="button" id="installAppBtn" onclick="installApp()" class="hidden w-full btn btn-secondary btn-sm mb-2" title="Install LedgerFlow as an app on this device">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
+        Install app
+      </button>
       <button type="button" onclick="openShortcutsDialog()" class="w-full flex items-center justify-between px-2 py-1 text-2xs text-zinc-500 hover:text-zinc-900 rounded-md cursor-pointer">
         <span>Keyboard shortcuts</span><span class="kbd">?</span>
       </button>
@@ -142,6 +196,11 @@
                 <span class="flex-1"><span class="font-medium text-zinc-900">Capital expense</span><small>CAPEX — equipment, vehicles, property</small></span>
                 <span class="kbd">C</span>
               </button>
+              <button type="button" role="menuitem" class="menu-item" onclick="closeNewEntryMenu(); openCapexPlanner()">
+                <span class="dot bg-zinc-400 mt-1.5 self-start"></span>
+                <span class="flex-1"><span class="font-medium text-zinc-900">Plan a purchase</span><small>When is it safe to buy? Cash or hire purchase</small></span>
+                <span class="kbd">P</span>
+              </button>
             </div>
           </div>
         </div>
@@ -179,6 +238,8 @@
             <button type="button" onclick="clearAllFigures()" class="btn btn-danger btn-sm">Clear figures</button>
           </div>
         </div>
+
+        <div class="card card-pad py-3" data-view-filter="dashboard" aria-label="View filter"></div>
 
         <div id="lowCashBanner" role="status" class="hidden callout callout-warn"></div>
 
@@ -346,11 +407,15 @@
               <label for="arapExpectedDate" class="label">Expected cash date</label>
               <input type="date" id="arapExpectedDate" required onchange="runARAPPreFlightCheck()" class="field font-mono" />
             </div>
-            <div class="lg:col-span-3">
+            <div class="lg:col-span-2">
+              <label for="arapInvoiceDate" class="label">Invoice date</label>
+              <input type="date" id="arapInvoiceDate" required class="field font-mono" />
+            </div>
+            <div class="lg:col-span-2">
               <label for="arapDueDate" class="label">Due date</label>
               <input type="date" id="arapDueDate" required class="field font-mono" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-6">
+            <div class="sm:col-span-2 lg:col-span-5">
               <label for="arapNotes" class="label">Notes / terms</label>
               <input type="text" id="arapNotes" placeholder="e.g. Net 30 days, milestone payment" class="field" />
             </div>
@@ -532,9 +597,12 @@
             <h1 id="pageAssetsTitle" class="page-title" tabindex="-1">Fixed assets</h1>
             <p class="page-desc">Straight-line monthly depreciation. Depreciation is a non-cash charge: only the purchase payment and any sale proceeds affect the cashflow.</p>
           </div>
+          <button type="button" id="openCapexPlannerBtn" onclick="openCapexPlanner()" class="btn btn-secondary shrink-0">Plan a purchase</button>
         </div>
 
         <div id="assetSummaryCards" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3"></div>
+
+        <section id="capexPlannerPanel" class="hidden card card-pad space-y-4" aria-labelledby="capexPlannerTitle"></section>
 
         <form id="assetForm" onsubmit="handleAssetSubmit(event)" class="card card-pad space-y-4">
           <input type="hidden" id="assetEditId" value="" />
@@ -543,7 +611,7 @@
             <button type="button" id="assetFormResetBtn" onclick="resetAssetForm()" class="hidden btn btn-ghost btn-sm">Cancel edit</button>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
-            <div class="lg:col-span-4">
+            <div class="sm:col-span-2 lg:col-span-4">
               <label for="assetName" class="label">Asset name</label>
               <input id="assetName" type="text" required placeholder="e.g. Delivery van" class="field" />
             </div>
@@ -551,13 +619,17 @@
               <label for="assetTag" class="label">Asset tag</label>
               <input id="assetTag" type="text" placeholder="FA-001" class="field font-mono" />
             </div>
-            <div class="sm:col-span-2 lg:col-span-6">
-              <label for="assetAccount" class="label">CAPEX account</label>
-              <select id="assetAccount" required onchange="runAssetPreFlightCheck()" class="field"></select>
+            <div class="lg:col-span-3">
+              <label for="assetSerial" class="label">Serial number</label>
+              <input id="assetSerial" type="text" placeholder="Manufacturer's serial no." autocomplete="off" class="field font-mono" />
             </div>
             <div class="lg:col-span-3">
               <label for="assetPurchaseDate" class="label">Purchase date</label>
               <input id="assetPurchaseDate" type="date" required onchange="runAssetPreFlightCheck()" class="field font-mono" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-6">
+              <label for="assetAccount" class="label">CAPEX account</label>
+              <select id="assetAccount" required onchange="runAssetPreFlightCheck()" class="field"></select>
             </div>
             <div class="lg:col-span-3">
               <label for="assetCost" class="label">Cost (<span data-currency-label>USD</span>)</label>
@@ -571,6 +643,15 @@
               <label for="assetLifeYears" class="label">Useful life (years)</label>
               <input id="assetLifeYears" type="number" step="0.5" min="0.5" max="100" value="5" required oninput="runAssetPreFlightCheck()" class="field font-mono text-right" />
             </div>
+            <div class="lg:col-span-6">
+              <label for="assetAllocatedTo" class="label">Allocated to</label>
+              <input id="assetAllocatedTo" type="text" list="assetAllocDatalist" placeholder="Person or department using it" autocomplete="off" class="field" />
+              <datalist id="assetAllocDatalist"></datalist>
+            </div>
+            <div class="lg:col-span-3">
+              <label for="assetAllocDate" class="label">Allocated from</label>
+              <input id="assetAllocDate" type="date" class="field font-mono" />
+            </div>
             <div class="sm:col-span-2 lg:col-span-6" id="assetPaymentWrap">
               <label for="assetPaymentStatus" class="label">Purchase payment in the cashflow</label>
               <select id="assetPaymentStatus" onchange="runAssetPreFlightCheck()" class="field">
@@ -583,7 +664,7 @@
             </div>
             <div class="sm:col-span-2 lg:col-span-6">
               <label for="assetNotes" class="label">Notes</label>
-              <input id="assetNotes" type="text" placeholder="Supplier, serial number, location…" class="field" />
+              <input id="assetNotes" type="text" placeholder="Supplier, location, warranty…" class="field" />
             </div>
           </div>
           <div id="assetCalcHint" class="text-xs text-zinc-500"></div>
@@ -629,7 +710,7 @@
               <h1 id="pageReportsTitle" class="page-title" tabindex="-1">Reports</h1>
               <span id="reportProjectLabel" class="badge badge-neutral font-mono">Active project</span>
             </div>
-            <p class="page-desc">Treasury statements, the cash/bank ledger with running balances, income &amp; expenditure, aging and fixed assets.</p>
+            <p class="page-desc">Treasury statements, the cash/bank ledger with running balances, income &amp; expenditure, aging, fixed assets, CAPEX plans, and the profit &amp; loss account, balance sheet and trial balance.</p>
           </div>
           <div class="page-actions">
             <button type="button" onclick="exportActiveReportCSV()" class="btn btn-secondary btn-sm">Export CSV</button>
@@ -643,17 +724,25 @@
         </div>
 
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200">
-          <div class="tabs border-b-0" role="tablist" aria-label="Report">
+          <div class="tabs border-b-0 flex-wrap" role="tablist" aria-label="Report">
             <button type="button" role="tab" onclick="switchReportTab('CASH_BANK')" id="rep-tab-CASH_BANK" class="tab">Cash &amp; bank position</button>
             <button type="button" role="tab" onclick="switchReportTab('BANK_LEDGER')" id="rep-tab-BANK_LEDGER" class="tab">Bank statement ledger</button>
             <button type="button" role="tab" onclick="switchReportTab('INCOME_EXP')" id="rep-tab-INCOME_EXP" class="tab">Income &amp; expenditure</button>
             <button type="button" role="tab" onclick="switchReportTab('WORKING_CAP')" id="rep-tab-WORKING_CAP" class="tab">Debtors &amp; creditors aging</button>
             <button type="button" role="tab" onclick="switchReportTab('FIXED_ASSETS')" id="rep-tab-FIXED_ASSETS" class="tab">Fixed assets</button>
+            <button type="button" role="tab" onclick="switchReportTab('CAPEX_PLANS')" id="rep-tab-CAPEX_PLANS" class="tab">CAPEX plans</button>
+            <button type="button" role="tab" onclick="switchReportTab('PNL')" id="rep-tab-PNL" class="tab">Profit &amp; loss</button>
+            <button type="button" role="tab" onclick="switchReportTab('BALANCE_SHEET')" id="rep-tab-BALANCE_SHEET" class="tab">Balance sheet</button>
+            <button type="button" role="tab" onclick="switchReportTab('TRIAL_BALANCE')" id="rep-tab-TRIAL_BALANCE" class="tab">Trial balance</button>
           </div>
           <div id="reportMetaStamp" class="pb-2.5 text-2xs font-mono text-zinc-500"></div>
         </div>
 
+        <div class="card card-pad py-3" data-view-filter="reports" aria-label="View filter"></div>
+        <div id="statementFilterBar" class="card card-pad py-3 hidden" aria-label="Statement filters"></div>
+
         <div id="reportPrintableArea" role="tabpanel" class="card card-pad space-y-5">
+          <div id="reportViewStamp" class="text-2xs font-mono text-zinc-500"></div>
           <div id="reportContentContainer"></div>
         </div>
       </section>

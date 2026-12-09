@@ -3,7 +3,7 @@
  */
 
 import { store } from '../core/store.js';
-import { accumulatedDepreciationAt, assetDisposalGainLoss, bookValueAt, depreciationBetween, monthlyDepreciation } from '../assets/fixed-assets.js';
+import { accumulatedDepreciationAt, assetDisposalGainLoss, bookValueAt, depreciationBetween, lastAllocation, monthlyDepreciation } from '../assets/fixed-assets.js';
 import { formatISODate, generatePeriods, parseLocalDate } from '../core/dates.js';
 import { getDefaultPrintProfile, populatePrintProfileSelect, printProfileCSS } from '../printing/print-profiles.js';
 import { calculateProjection } from '../projection/engine.js';
@@ -11,6 +11,9 @@ import { companyPrintHeaderHTML } from '../settings/branding.js';
 import { TX_STATUS_META, projectedAmount, round2, showNotice, statusBadgeHTML, todayISO } from '../transactions/lifecycle.js';
 import { escapeHTML, formatCurrency, formatGridCurrency } from '../core/format.js';
 import { showPage } from '../ui/router.js';
+import { getActiveView, isDefaultView, viewLabel, viewLines } from '../projection/views.js';
+import { renderViewFilters } from '../ui/view-filter.js';
+import { OWN_FILTER_TABS, renderOwnFilterReport, statementCSVLines, statementFilter } from './statements.js';
 
 // =========================================================================
 // FINANCIAL REPORTS & CASH / BANK REPORTS ENGINE
@@ -28,13 +31,43 @@ function closeReportsModal() {
 
 function switchReportTab(tab) {
   store.activeReportTab = tab;
-  const tabs = ['CASH_BANK', 'BANK_LEDGER', 'INCOME_EXP', 'WORKING_CAP', 'FIXED_ASSETS'];
+  const tabs = ['CASH_BANK', 'BANK_LEDGER', 'INCOME_EXP', 'WORKING_CAP', 'FIXED_ASSETS', 'PNL', 'BALANCE_SHEET', 'TRIAL_BALANCE', 'CAPEX_PLANS'];
   tabs.forEach(t => {
     const btn = document.getElementById(`rep-tab-${t}`);
     if (!btn) return;
     btn.setAttribute('aria-selected', String(t === store.activeReportTab));
   });
   renderFinancialReport();
+}
+
+// Chronological lines for the ledger report and its CSV, following the view.
+function ledgerItems(view = getActiveView()) {
+  const neutral = label => `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold whitespace-nowrap bg-zinc-100 text-zinc-700">${escapeHTML(label)}</span>`;
+  let items;
+  if (isDefaultView(view)) {
+    items = store.state.entries.filter(e => projectedAmount(e) > 0).map(e => ({
+      date: e.date || e.periodKey || '', accountId: e.accountId, statusLabel: (TX_STATUS_META[e.status] || {}).label || '',
+      badge: statusBadgeHTML(e.status), txRef: e.txRef || '', note: e.note || '', rating: e.rating || 0, amt: projectedAmount(e)
+    }));
+  } else {
+    items = viewLines(store.state.entries, view).map(l => {
+      if (l.entry) {
+        const e = l.entry;
+        const paid = l.kind === 'paid';
+        const label = paid && e.status === 'PARTIALLY_SETTLED' ? 'Paid part' : l.kind === 'open' && e.status === 'PARTIALLY_SETTLED' ? 'Unpaid part' : (TX_STATUS_META[e.status] || {}).label || '';
+        return { date: l.date, accountId: l.accountId, statusLabel: label, badge: label === (TX_STATUS_META[e.status] || {}).label ? statusBadgeHTML(e.status) : neutral(label), txRef: e.txRef || '', note: e.note || '', rating: e.rating || 0, amt: l.amount };
+      }
+      if (l.item) {
+        const i = l.item;
+        const label = i.kind === 'DEBTOR' ? 'Invoice' : 'Bill';
+        const paid = Number(i.settledAmount) || 0;
+        const state = paid >= (Number(i.totalAmount) || 0) - 0.005 ? 'paid' : paid > 0 ? `${formatCurrency(paid)} paid` : `due ${i.dueDate}`;
+        return { date: l.date, accountId: l.accountId, statusLabel: label, badge: neutral(label), txRef: `${i.kind === 'DEBTOR' ? 'AR' : 'AP'}-${String(i.id).slice(-6).toUpperCase()}`, note: `${i.partyName}${i.reference ? ' (' + i.reference + ')' : ''} • ${state}`, rating: 0, amt: l.amount };
+      }
+      return { date: l.date, accountId: l.accountId, statusLabel: 'Depreciation', badge: neutral('Depreciation'), txRef: l.asset.assetTag || '', note: `Depreciation — ${l.asset.name}`, rating: 0, amt: l.amount };
+    });
+  }
+  return items.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 }
 
 function renderFinancialReport() {
@@ -50,7 +83,25 @@ function renderFinancialReport() {
   const container = document.getElementById('reportContentContainer');
   if (!container) return;
 
-  const projection = calculateProjection();
+  // Statements and the CAPEX report have their own filters; the shared view filter does not apply.
+  const ownFilters = OWN_FILTER_TABS.includes(store.activeReportTab);
+  document.querySelector('[data-view-filter="reports"]')?.classList.toggle('hidden', ownFilters);
+  if (ownFilters) {
+    renderOwnFilterReport(store.activeReportTab, container);
+    return;
+  }
+  document.getElementById('statementFilterBar')?.classList.add('hidden');
+
+  const view = getActiveView();
+  const accrual = view.basis === 'ACCRUAL';
+  renderViewFilters();
+  const viewStamp = document.getElementById('reportViewStamp');
+  if (viewStamp) {
+    viewStamp.textContent = ['WORKING_CAP', 'FIXED_ASSETS'].includes(store.activeReportTab)
+      ? `View: ${viewLabel(view)} (this report lists open items and assets, so the view does not change it)`
+      : `View: ${viewLabel(view)}`;
+  }
+  const projection = calculateProjection(undefined, undefined, undefined, view);
   const { periods, cellTotals, periodSummaries } = projection;
 
   if (store.activeReportTab === 'CASH_BANK') {
@@ -160,11 +211,7 @@ function renderFinancialReport() {
 
   if (store.activeReportTab === 'BANK_LEDGER') {
     const accountMap = new Map(store.state.accounts.map(a => [a.id, a]));
-    const sortedEntries = store.state.entries.filter(e => projectedAmount(e) > 0).sort((a, b) => {
-      const da = a.date || a.periodKey || '';
-      const dbStr = b.date || b.periodKey || '';
-      return da.localeCompare(dbStr);
-    });
+    const sortedEntries = ledgerItems(view);
 
     let runningBank = Number(store.state.initialOpeningBalance) || 0;
     let totalCredits = 0;
@@ -173,7 +220,7 @@ function renderFinancialReport() {
     const ledgerRows = sortedEntries.map(e => {
       const acc = accountMap.get(e.accountId);
       const isIn = acc && acc.type === 'IN';
-      const amt = projectedAmount(e);
+      const amt = e.amt;
       if (isIn) {
         runningBank = Math.round((runningBank + amt) * 100) / 100;
         totalCredits += amt;
@@ -191,8 +238,8 @@ function renderFinancialReport() {
 
       return `
         <tr class="hover:bg-slate-50">
-          <td class="px-3.5 py-2 font-mono text-slate-700 whitespace-nowrap">${escapeHTML(e.date || e.periodKey || '')}</td>
-          <td class="px-3.5 py-2"><div class="flex flex-wrap gap-1">${typeBadge}${statusBadgeHTML(e.status)}</div></td>
+          <td class="px-3.5 py-2 font-mono text-slate-700 whitespace-nowrap">${escapeHTML(e.date || '')}</td>
+          <td class="px-3.5 py-2"><div class="flex flex-wrap gap-1">${typeBadge}${e.badge}</div></td>
           <td class="px-3.5 py-2 text-slate-800">
             ${acc ? `<span class="font-mono font-semibold text-slate-600">${escapeHTML(acc.code)}</span> ${escapeHTML(acc.name)}` : 'Unknown Account'}
           </td>
@@ -209,8 +256,12 @@ function renderFinancialReport() {
       <div class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
           <div>
-            <h4 class="text-sm font-bold text-slate-900">Cash &amp; Bank Statement Ledger (Chronological Cashbook)</h4>
-            <p class="text-xs text-slate-500">Projected cashbook: forecast, approved, due and settled items with running balance. Draft, pending, cancelled and reversed items are excluded.</p>
+            <h4 class="text-sm font-bold text-slate-900">${accrual ? 'Accrual Ledger (Chronological, by date incurred)' : 'Cash &amp; Bank Statement Ledger (Chronological Cashbook)'}</h4>
+            <p class="text-xs text-slate-500">${isDefaultView(view)
+              ? 'Projected cashbook: forecast, approved, due and settled items with running balance. Draft, pending, cancelled and reversed items are excluded.'
+              : accrual
+                ? 'Income and costs on the date they were incurred or invoiced, with depreciation for registered fixed assets. The running figure is a position, not a bank balance.'
+                : 'Items in the selected view with running balance. Paid amounts are dated when they were paid.'}</p>
           </div>
           <div class="text-xs font-mono text-slate-600">
             ${sortedEntries.length} posted/projected item(s)
@@ -226,9 +277,9 @@ function renderFinancialReport() {
                 <th class="px-3.5 py-2.5 font-semibold">COA Account</th>
                 <th class="px-3.5 py-2.5 font-semibold">Narration / Notes</th>
                 <th class="px-3.5 py-2.5 text-center font-semibold">Priority</th>
-                <th class="px-3.5 py-2.5 text-right font-semibold">Cash-In (Dr)</th>
-                <th class="px-3.5 py-2.5 text-right font-semibold">Cash-Out (Cr)</th>
-                <th class="px-3.5 py-2.5 text-right font-semibold">Running Bank Balance</th>
+                <th class="px-3.5 py-2.5 text-right font-semibold">${accrual ? 'Income' : 'Cash-In (Dr)'}</th>
+                <th class="px-3.5 py-2.5 text-right font-semibold">${accrual ? 'Cost' : 'Cash-Out (Cr)'}</th>
+                <th class="px-3.5 py-2.5 text-right font-semibold">${accrual ? 'Running Position' : 'Running Bank Balance'}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -244,7 +295,7 @@ function renderFinancialReport() {
             </tbody>
             <tfoot class="bg-slate-100 border-t-2 border-slate-300 font-bold text-xs">
               <tr>
-                <td colspan="5" class="px-3.5 py-2.5 text-slate-900">CLOSING CASH / BANK STATEMENT SUMMARY</td>
+                <td colspan="5" class="px-3.5 py-2.5 text-slate-900">${accrual ? 'CLOSING POSITION (ACCRUAL)' : 'CLOSING CASH / BANK STATEMENT SUMMARY'}</td>
                 <td class="px-3.5 py-2.5 text-right font-mono text-emerald-700">${formatCurrency(totalCredits)}</td>
                 <td class="px-3.5 py-2.5 text-right font-mono text-rose-700">${formatCurrency(totalDebits)}</td>
                 <td class="px-3.5 py-2.5 text-right font-mono text-slate-950">${formatCurrency(runningBank)}</td>
@@ -312,7 +363,7 @@ function renderFinancialReport() {
     container.innerHTML = `
       <div class="space-y-4">
         <div class="border-b border-slate-200 pb-3">
-          <h4 class="text-sm font-bold text-slate-900">Cash Income &amp; Expenditure Statement (2-Level COA Summary)</h4>
+          <h4 class="text-sm font-bold text-slate-900">${accrual ? 'Income &amp; Expenditure Statement — Accrual Basis' : 'Cash Income &amp; Expenditure Statement'} (2-Level COA Summary)</h4>
           <p class="text-xs text-slate-500">Consolidated horizon performance across Operating Revenues, Operating Expenses (OpEx) &amp; Capital Outlays (CAPEX)</p>
         </div>
 
@@ -328,16 +379,16 @@ function renderFinancialReport() {
               </tr>
             </thead>
             <tbody>
-              ${renderCOABlock('IN', '1. OPERATING CASH RECEIPTS (REVENUE)', { headerBg: 'bg-emerald-50', headerText: 'text-emerald-900' })}
-              ${renderCOABlock('OUT', '2. OPERATING CASH DISBURSEMENTS (OPEX)', { headerBg: 'bg-rose-50', headerText: 'text-rose-900' })}
+              ${renderCOABlock('IN', accrual ? '1. INCOME EARNED (INVOICED OR RECEIVED)' : '1. OPERATING CASH RECEIPTS (REVENUE)', { headerBg: 'bg-emerald-50', headerText: 'text-emerald-900' })}
+              ${renderCOABlock('OUT', accrual ? '2. OPERATING COSTS INCURRED (OPEX)' : '2. OPERATING CASH DISBURSEMENTS (OPEX)', { headerBg: 'bg-rose-50', headerText: 'text-rose-900' })}
               <tr class="bg-slate-100 border-y-2 border-slate-300 font-bold text-xs">
-                <td colspan="3" class="px-4 py-2.5 text-slate-900">NET OPERATING CASH SURPLUS / (DEFICIT) (Receipts minus OpEx)</td>
+                <td colspan="3" class="px-4 py-2.5 text-slate-900">${accrual ? 'NET OPERATING SURPLUS / (DEFICIT) (Income minus OpEx)' : 'NET OPERATING CASH SURPLUS / (DEFICIT) (Receipts minus OpEx)'}</td>
                 <td class="px-4 py-2.5 text-right font-mono ${operatingSurplus >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${formatCurrency(operatingSurplus)}</td>
                 <td class="px-4 py-2.5 text-right font-mono text-slate-600">${totalIn > 0 ? ((operatingSurplus / totalIn) * 100).toFixed(1) + '%' : '—'}</td>
               </tr>
-              ${renderCOABlock('CAPEX', '3. CAPITAL EXPENDITURES (CAPEX)', { headerBg: 'bg-amber-50', headerText: 'text-amber-900' })}
+              ${renderCOABlock('CAPEX', accrual ? '3. DEPRECIATION & UNREGISTERED CAPITAL ITEMS' : '3. CAPITAL EXPENDITURES (CAPEX)', { headerBg: 'bg-amber-50', headerText: 'text-amber-900' })}
               <tr class="bg-zinc-100 text-zinc-900 font-bold text-xs border-t-2 border-zinc-300">
-                <td colspan="3" class="px-4 py-3">NET CASH GENERATED AFTER CAPEX</td>
+                <td colspan="3" class="px-4 py-3">${accrual ? 'NET SURPLUS / (DEFICIT) AFTER DEPRECIATION' : 'NET CASH GENERATED AFTER CAPEX'}</td>
                 <td class="px-4 py-3 text-right font-mono ${netAfterCapex >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatCurrency(netAfterCapex)}</td>
                 <td class="px-4 py-3 text-right font-mono text-slate-400">—</td>
               </tr>
@@ -368,6 +419,8 @@ function renderFinancialReport() {
       const acc = accMap.get(a.accountId);
       return `<tr class="hover:bg-slate-50">
         <td class="px-3 py-2">${escapeHTML(a.name)} <span class="font-mono text-[10px] text-slate-500">${escapeHTML(a.assetTag || '')}</span></td>
+        <td class="px-3 py-2 font-mono whitespace-nowrap">${escapeHTML(a.serialNumber || '—')}</td>
+        <td class="px-3 py-2">${escapeHTML(a.status === 'ACTIVE' ? (a.allocatedTo || '—') : (lastAllocation(a)?.to ? lastAllocation(a).to + ' (until disposal)' : '—'))}</td>
         <td class="px-3 py-2">${acc ? escapeHTML(acc.code + ' ' + acc.name) : '—'}</td>
         <td class="px-3 py-2 whitespace-nowrap font-mono">${escapeHTML(a.purchaseDate)}</td>
         <td class="px-3 py-2 whitespace-nowrap text-right font-mono">${formatCurrency(a.cost)}</td>
@@ -376,7 +429,7 @@ function renderFinancialReport() {
         <td class="px-3 py-2 whitespace-nowrap text-right font-mono text-amber-700">${formatCurrency(accumulatedDepreciationAt(a, today))}</td>
         <td class="px-3 py-2 whitespace-nowrap text-right font-mono text-emerald-700">${formatCurrency(bookValueAt(a, today))}</td>
         <td class="px-3 py-2 whitespace-nowrap text-right font-mono">${formatCurrency(bookValueAt(a, horizonEnd))}</td>
-        <td class="px-3 py-2">${a.status === 'DISPOSED' ? `Disposed ${escapeHTML(a.disposalDate)} (${assetDisposalGainLoss(a) >= 0 ? 'gain' : 'loss'} ${formatCurrency(Math.abs(assetDisposalGainLoss(a)))})` : 'Active'}</td>
+        <td class="px-3 py-2">${a.status === 'DISPOSED' ? `Disposed ${escapeHTML(a.disposalDate)}${a.buyerName ? ` to ${escapeHTML(a.buyerName)}` : ''} for ${formatCurrency(a.disposalProceeds)} (${assetDisposalGainLoss(a) >= 0 ? 'gain' : 'loss'} ${formatCurrency(Math.abs(assetDisposalGainLoss(a)))})` : 'Active'}</td>
       </tr>`;
     }).join('');
     const sumToday = assets.reduce((x, a) => x + bookValueAt(a, today), 0);
@@ -393,12 +446,12 @@ function renderFinancialReport() {
         <div class="rounded-xl border border-slate-200 overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200"><tr>
-              <th class="px-3 py-2 font-semibold">Asset</th><th class="px-3 py-2 font-semibold">CAPEX account</th><th class="px-3 py-2 font-semibold">Purchased</th>
+              <th class="px-3 py-2 font-semibold">Asset</th><th class="px-3 py-2 font-semibold">Serial no.</th><th class="px-3 py-2 font-semibold">Allocated to</th><th class="px-3 py-2 font-semibold">CAPEX account</th><th class="px-3 py-2 font-semibold">Purchased</th>
               <th class="px-3 py-2 text-right font-semibold">Cost</th><th class="px-3 py-2 text-right font-semibold">Residual</th><th class="px-3 py-2 text-right font-semibold">Life</th>
               <th class="px-3 py-2 text-right font-semibold">Accum. dep. today</th><th class="px-3 py-2 text-right font-semibold">Book value today</th>
               <th class="px-3 py-2 text-right font-semibold">Book value at ${escapeHTML(horizonEnd)}</th><th class="px-3 py-2 font-semibold">Status</th>
             </tr></thead>
-            <tbody class="divide-y divide-slate-100">${regRows || '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">No fixed assets recorded in this project.</td></tr>'}</tbody>
+            <tbody class="divide-y divide-slate-100">${regRows || '<tr><td colspan="12" class="px-4 py-8 text-center text-slate-400">No fixed assets recorded in this project.</td></tr>'}</tbody>
           </table>
         </div>
         <div>
@@ -506,11 +559,32 @@ function renderFinancialReport() {
   }
 }
 
+function downloadCSV(lines, filename) {
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 function exportActiveReportCSV() {
   const activeProj = store.state.projects.find(p => p.id === store.state.activeProjectId);
   const safeProj = (activeProj?.name || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-  const { cellTotals, periodSummaries } = calculateProjection();
+  if (OWN_FILTER_TABS.includes(store.activeReportTab)) {
+    const f = statementFilter();
+    const scopeName = store.activeReportTab === 'CAPEX_PLANS' ? safeProj : (f.projectId === 'ALL' ? 'all_projects' : (store.state.projects.find(p => p.id === f.projectId)?.name || 'project').toLowerCase().replace(/[^a-z0-9]+/g, '_'));
+    const period = store.activeReportTab === 'CAPEX_PLANS' ? '' : `_${f.from}_${f.to}`;
+    downloadCSV(statementCSVLines(store.activeReportTab), `ledgerflow_${scopeName}_${store.activeReportTab.toLowerCase()}${period}.csv`);
+    return;
+  }
+  const view = getActiveView();
+  const { cellTotals, periodSummaries } = calculateProjection(undefined, undefined, undefined, view);
   const lines = [];
+  lines.push(['View', `"${viewLabel(view)}"`].join(','));
 
   if (store.activeReportTab === 'CASH_BANK') {
     lines.push(['Period', 'Start Date', 'End Date', 'Opening Bank', 'Cash Receipts', 'OpEx Out', 'CAPEX Out', 'Net Movement', 'Available Pool', 'Closing Bank'].join(','));
@@ -520,16 +594,16 @@ function exportActiveReportCSV() {
     });
   } else if (store.activeReportTab === 'BANK_LEDGER') {
     const accountMap = new Map(store.state.accounts.map(a => [a.id, a]));
-    const sorted = store.state.entries.filter(e => projectedAmount(e) > 0).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const sorted = ledgerItems(view);
     let run = Number(store.state.initialOpeningBalance) || 0;
     lines.push(['Date', 'Type', 'Status', 'Ref', 'COA Code', 'Account Name', 'Notes', 'Rating', 'Cash-In', 'Cash-Out', 'Running Bank Balance'].join(','));
     lines.push([store.state.anchorDate, 'OPENING', '', '', '', 'Opening Bank Balance', '', '', '', '', run.toFixed(2)].join(','));
     sorted.forEach(e => {
       const acc = accountMap.get(e.accountId);
       const isIn = acc && acc.type === 'IN';
-      const amt = projectedAmount(e);
+      const amt = e.amt;
       run = Math.round((run + (isIn ? amt : -amt)) * 100) / 100;
-      lines.push([e.date || '', acc?.type || '', (TX_STATUS_META[e.status] || {}).label || '', e.txRef || '', `"${acc?.code || ''}"`, `"${(acc?.name || '').replace(/"/g, '""')}"`, `"${(e.note || '').replace(/"/g, '""')}"`, e.rating || 0, isIn ? amt.toFixed(2) : '0.00', !isIn ? amt.toFixed(2) : '0.00', run.toFixed(2)].join(','));
+      lines.push([e.date || '', acc?.type || '', `"${e.statusLabel}"`, e.txRef || '', `"${acc?.code || ''}"`, `"${(acc?.name || '').replace(/"/g, '""')}"`, `"${(e.note || '').replace(/"/g, '""')}"`, e.rating || 0, isIn ? amt.toFixed(2) : '0.00', !isIn ? amt.toFixed(2) : '0.00', run.toFixed(2)].join(','));
     });
   } else if (store.activeReportTab === 'INCOME_EXP') {
     lines.push(['Flow Type', 'Level', 'Code', 'Account Name', 'Horizon Total'].join(','));
@@ -543,9 +617,9 @@ function exportActiveReportCSV() {
     const periodsList = generatePeriods();
     const today = todayISO();
     const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    lines.push(['Asset', 'Tag', 'Purchase Date', 'Cost', 'Residual Value', 'Useful Life (months)', 'Monthly Depreciation', 'Accum. Depreciation Today', 'Book Value Today', 'Status', 'Disposal Date', 'Proceeds', 'Gain/Loss', ...periodsList.map(p => `Dep ${p.label}`)].join(','));
+    lines.push(['Asset', 'Tag', 'Serial Number', 'Allocated To', 'Purchase Date', 'Cost', 'Residual Value', 'Useful Life (months)', 'Monthly Depreciation', 'Accum. Depreciation Today', 'Book Value Today', 'Status', 'Disposal Date', 'Disposal Value', 'Bought By', 'Gain/Loss', ...periodsList.map(p => `Dep ${p.label}`)].join(','));
     (store.state.fixedAssets || []).forEach(a => {
-      lines.push([q(a.name), q(a.assetTag), a.purchaseDate, Number(a.cost).toFixed(2), Number(a.residualValue).toFixed(2), a.usefulLifeMonths, monthlyDepreciation(a).toFixed(2), accumulatedDepreciationAt(a, today).toFixed(2), bookValueAt(a, today).toFixed(2), a.status, a.disposalDate || '', Number(a.disposalProceeds || 0).toFixed(2), assetDisposalGainLoss(a).toFixed(2), ...periodsList.map(p => depreciationBetween(a, p.startStr, p.endStr).toFixed(2))].join(','));
+      lines.push([q(a.name), q(a.assetTag), q(a.serialNumber), q(a.allocatedTo), a.purchaseDate, Number(a.cost).toFixed(2), Number(a.residualValue).toFixed(2), a.usefulLifeMonths, monthlyDepreciation(a).toFixed(2), accumulatedDepreciationAt(a, today).toFixed(2), bookValueAt(a, today).toFixed(2), a.status, a.disposalDate || '', Number(a.disposalProceeds || 0).toFixed(2), q(a.buyerName), assetDisposalGainLoss(a).toFixed(2), ...periodsList.map(p => depreciationBetween(a, p.startStr, p.endStr).toFixed(2))].join(','));
     });
   } else {
     lines.push(['Kind', 'Party Name', 'Reference', 'Due Date', 'Expected Cash Date', 'Total Amount', 'Settled Amount', 'Open Balance'].join(','));
@@ -555,15 +629,7 @@ function exportActiveReportCSV() {
     });
   }
 
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `ledgerflow_${safeProj}_${store.activeReportTab.toLowerCase()}_${String(store.state.currency).toLowerCase()}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadCSV(lines, `ledgerflow_${safeProj}_${store.activeReportTab.toLowerCase()}_${String(store.state.currency).toLowerCase()}.csv`);
 }
 
 function printActiveReport() {
@@ -596,7 +662,7 @@ function printActiveReport() {
         ${companyPrintHeaderHTML()}
         <div class="text-xs text-slate-500 text-right">
           <div class="font-semibold text-slate-700">Treasury &amp; Financial Report</div>
-          <div>Project: ${escapeHTML(activeProj?.name || 'Default')} • Currency: ${escapeHTML(store.state.currency)}</div>
+          <div>${OWN_FILTER_TABS.includes(store.activeReportTab) && store.activeReportTab !== 'CAPEX_PLANS' ? 'Financial statements' : `Project: ${escapeHTML(activeProj?.name || 'Default')} • Currency: ${escapeHTML(store.state.currency)}`}</div>
           <div>${new Date().toLocaleString()}</div>
         </div>
       </div>

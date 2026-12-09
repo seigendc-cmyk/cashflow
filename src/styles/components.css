@@ -144,3 +144,24 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+/* Input guard: no highlighting outside editable fields, nothing draggable. */
+@layer base {
+  html.lf-guarded body {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html.lf-guarded input,
+  html.lf-guarded textarea,
+  html.lf-guarded [contenteditable=""],
+  html.lf-guarded [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  html.lf-guarded img,
+  html.lf-guarded a,
+  html.lf-guarded svg {
+    -webkit-user-drag: none;
+  }
+}

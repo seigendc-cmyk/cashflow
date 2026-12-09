@@ -116,6 +116,7 @@ const SHORTCUTS = [
   { keys: ['I'], label: 'Record a cash-in receipt' },
   { keys: ['O'], label: 'Record an operating expense' },
   { keys: ['C'], label: 'Record a capital expense' },
+  { keys: ['P'], label: 'Plan a purchase (cash or hire purchase)' },
   { keys: ['/'], label: 'Search transactions' },
   { keys: ['G', 'D'], label: 'Go to Dashboard' },
   { keys: ['G', 'T'], label: 'Go to Transactions' },
@@ -176,6 +177,12 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     closeNewEntryMenu();
     if (typeof window.openTransactionModal === 'function') window.openTransactionModal(quick);
+    return;
+  }
+  if (key === 'p') {
+    e.preventDefault();
+    closeNewEntryMenu();
+    if (typeof window.openCapexPlanner === 'function') window.openCapexPlanner();
     return;
   }
   if (e.key === '/') {

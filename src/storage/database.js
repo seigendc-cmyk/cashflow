@@ -119,6 +119,18 @@ function initSQLiteSchema() {
       created_at TEXT
     );
   `);
+  // Columns added in later versions: serial number, allocation and buyer.
+  const faCols = new Set(queryAllObjects('PRAGMA table_info(fixed_assets);').map(r => r.name));
+  [
+    ['serial_number', 'TEXT'],
+    ['allocated_to', 'TEXT'],
+    ['allocation_history', 'TEXT'],
+    ['buyer_name', 'TEXT'],
+    ['disposal_arap_id', 'TEXT'],
+    ['financing', 'TEXT']
+  ].forEach(([col, def]) => {
+    if (!faCols.has(col)) store.db.run(`ALTER TABLE fixed_assets ADD COLUMN ${col} ${def};`);
+  });
   store.db.run(`
     CREATE TABLE IF NOT EXISTS transaction_audit_log (
       id TEXT PRIMARY KEY,
@@ -152,6 +164,59 @@ function initSQLiteSchema() {
       created_at TEXT
     );
   `);
+  const arapCols = new Set(queryAllObjects('PRAGMA table_info(arap_items);').map(r => r.name));
+  if (!arapCols.has('invoice_date')) store.db.run('ALTER TABLE arap_items ADD COLUMN invoice_date TEXT;');
+  migrateFinanceCostAccounts();
+}
+
+// Finance costs: hire-purchase interest, loan interest and bank charges.
+function financeCostAccounts(pid, groupCode, now) {
+  const accCode = String(Number(groupCode) + 10);
+  return [
+    { id: `${pid}_grp_out_fin`, projectId: pid, parentId: null, level: 1, code: groupCode, name: 'Finance Costs', type: 'OUT', category: 'Level 1 Group', createdAt: now },
+    { id: `${pid}_acc_out_fin`, projectId: pid, parentId: `${pid}_grp_out_fin`, level: 2, code: accCode, name: 'Interest & Finance Charges', type: 'OUT', category: 'Finance Costs', createdAt: now }
+  ];
+}
+
+// Adds the Finance Costs group and account once to projects created before
+// it was part of the default chart. Skips projects that already have an
+// interest or finance account; never re-adds one a user has deleted.
+function migrateFinanceCostAccounts() {
+  const key = 'coa_finance_costs_added';
+  let done = [];
+  try { done = JSON.parse(queryAllObjects('SELECT value FROM settings WHERE key = ?;', [key])[0]?.value || '[]'); } catch { done = []; }
+  if (!Array.isArray(done)) done = [];
+  const projects = queryAllObjects('SELECT id FROM projects;').map(r => r.id);
+  let changed = false;
+  for (const pid of projects) {
+    if (done.includes(pid)) continue;
+    const rows = queryAllObjects('SELECT id, code, name, type, level FROM coa WHERE project_id = ?;', [pid]);
+    if (!rows.length) continue; // empty chart: the full default chart is added later
+    const has = rows.some(r => r.type === 'OUT' && Number(r.level) === 2 && /interest|financ/i.test(r.name));
+    if (!has && !rows.some(r => r.id === `${pid}_grp_out_fin` || r.id === `${pid}_acc_out_fin`)) {
+      const used = new Set(rows.map(r => String(r.code)));
+      let g = 7000;
+      while ((used.has(String(g)) || used.has(String(g + 10))) && g < 9900) g += 100;
+      for (const a of financeCostAccounts(pid, String(g), new Date().toISOString())) {
+        store.db.run('INSERT INTO coa (id, project_id, parent_id, level, code, name, type, category, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);',
+          [a.id, pid, a.parentId, a.level, a.code, a.name, a.type, a.category, a.createdAt]);
+      }
+    }
+    done.push(pid);
+    changed = true;
+  }
+  if (changed) setSQLSetting(key, JSON.stringify(done));
+}
+
+// A project saved after start-up already has the current default chart (or
+// was migrated), so a finance account deleted later is never re-added.
+function markFinanceCostsDone(pid) {
+  if (!pid) return;
+  const key = 'coa_finance_costs_added';
+  let done = [];
+  try { done = JSON.parse(queryAllObjects('SELECT value FROM settings WHERE key = ?;', [key])[0]?.value || '[]'); } catch { done = []; }
+  if (!Array.isArray(done)) done = [];
+  if (!done.includes(pid)) setSQLSetting(key, JSON.stringify([...done, pid]));
 }
 
 function buildStandardTwoLevelCOA(projectId) {
@@ -175,6 +240,7 @@ function buildStandardTwoLevelCOA(projectId) {
     { id: `${pid}_acc_out_3`, projectId: pid, parentId: `${pid}_grp_out_2`, level: 2, code: '6010', name: 'Salaries, Wages & Benefits', type: 'OUT', category: 'Payroll & Operating Overhead', createdAt: now },
     { id: `${pid}_acc_out_4`, projectId: pid, parentId: `${pid}_grp_out_2`, level: 2, code: '6020', name: 'Rent, Utilities & Admin', type: 'OUT', category: 'Payroll & Operating Overhead', createdAt: now },
     { id: `${pid}_acc_out_5`, projectId: pid, parentId: `${pid}_grp_out_2`, level: 2, code: '6030', name: 'Sales & Marketing Spend', type: 'OUT', category: 'Payroll & Operating Overhead', createdAt: now },
+    ...financeCostAccounts(pid, '7000', now),
 
     // Level 1 CAPEX Groups
     { id: `${pid}_grp_cap_1`, projectId: pid, parentId: null, level: 1, code: '1500', name: 'Equipment, Hardware & Fleet', type: 'CAPEX', category: 'Level 1 Group', createdAt: now },
@@ -267,27 +333,136 @@ async function writeStateToSQLite() {
     store.db.run('DELETE FROM arap_items WHERE project_id = ?;', [store.state.activeProjectId]);
     for (const item of store.state.arapItems) {
       store.db.run(
-        `INSERT INTO arap_items (id, project_id, kind, party_name, reference, account_id, total_amount, settled_amount, due_date, expected_date, auto_project, notes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-        [item.id, store.state.activeProjectId, item.kind, item.partyName, item.reference || '', item.accountId || '', Number(item.totalAmount) || 0, Number(item.settledAmount) || 0, item.dueDate || '', item.expectedDate || '', item.autoProject ? 1 : 0, item.notes || '', item.createdAt || new Date().toISOString()]
+        `INSERT INTO arap_items (id, project_id, kind, party_name, reference, account_id, total_amount, settled_amount, due_date, expected_date, auto_project, notes, created_at, invoice_date)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [item.id, store.state.activeProjectId, item.kind, item.partyName, item.reference || '', item.accountId || '', Number(item.totalAmount) || 0, Number(item.settledAmount) || 0, item.dueDate || '', item.expectedDate || '', item.autoProject ? 1 : 0, item.notes || '', item.createdAt || new Date().toISOString(), item.invoiceDate || '']
       );
     }
 
     store.db.run('DELETE FROM fixed_assets WHERE project_id = ?;', [store.state.activeProjectId]);
     for (const fa of (store.state.fixedAssets || [])) {
       store.db.run(
-        `INSERT INTO fixed_assets (id, project_id, name, asset_tag, account_id, purchase_date, cost, residual_value, useful_life_months, status, disposal_date, disposal_proceeds, linked_tx_id, disposal_tx_id, notes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-        [fa.id, store.state.activeProjectId, fa.name, fa.assetTag || '', fa.accountId || '', fa.purchaseDate || '', Number(fa.cost) || 0, Number(fa.residualValue) || 0, Number(fa.usefulLifeMonths) || 60, fa.status || 'ACTIVE', fa.disposalDate || '', Number(fa.disposalProceeds) || 0, fa.linkedTxId || '', fa.disposalTxId || '', fa.notes || '', fa.createdAt || new Date().toISOString()]
+        `INSERT INTO fixed_assets (id, project_id, name, asset_tag, account_id, purchase_date, cost, residual_value, useful_life_months, status, disposal_date, disposal_proceeds, linked_tx_id, disposal_tx_id, notes, created_at, serial_number, allocated_to, allocation_history, buyer_name, disposal_arap_id, financing)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [fa.id, store.state.activeProjectId, fa.name, fa.assetTag || '', fa.accountId || '', fa.purchaseDate || '', Number(fa.cost) || 0, Number(fa.residualValue) || 0, Number(fa.usefulLifeMonths) || 60, fa.status || 'ACTIVE', fa.disposalDate || '', Number(fa.disposalProceeds) || 0, fa.linkedTxId || '', fa.disposalTxId || '', fa.notes || '', fa.createdAt || new Date().toISOString(),
+          fa.serialNumber || '', fa.allocatedTo || '', JSON.stringify(fa.allocationHistory || []), fa.buyerName || '', fa.disposalArapId || '', fa.financing ? JSON.stringify(fa.financing) : '']
       );
     }
 
+    markFinanceCostsDone(store.state.activeProjectId);
     store.db.run('COMMIT;');
     await persistSQLiteDatabase();
   } catch (err) {
     store.db.run('ROLLBACK;');
     console.error('SQLite write error:', err);
   }
+}
+
+
+// Row mappers shared by the active-project load and loadProjectDataset().
+function map_coaRow(r) {
+  return ({
+    id: r.id,
+    projectId: r.project_id,
+    parentId: r.parent_id || null,
+    level: Number(r.level) || 2,
+    code: r.code,
+    name: r.name,
+    type: r.type,
+    category: r.category || '',
+    createdAt: r.created_at || ''
+  });
+}
+
+function map_txRow(r) {
+  return normalizeEntry({
+    id: r.id,
+    projectId: r.project_id,
+    accountId: r.account_id,
+    periodIndex: Number(r.period_index) || 0,
+    periodKey: r.period_key || r.date || '',
+    date: r.date || r.period_key || '',
+    amount: Number(r.amount) || 0,
+    note: r.note || '',
+    rating: Number(r.rating) || 0,
+    isRecurring: Number(r.is_recurring) || 0,
+    arapId: r.arap_id || null,
+    updatedAt: r.updated_at || '',
+    status: r.status || '',
+    settledAmount: Number(r.settled_amount) || 0,
+    actualDate: r.actual_date || '',
+    txRef: r.tx_ref || '',
+    createdAt: r.created_at || ''
+  });
+}
+
+function map_arapRow(r) {
+  return ({
+    id: r.id,
+    projectId: r.project_id,
+    kind: r.kind,
+    partyName: r.party_name,
+    reference: r.reference || '',
+    accountId: r.account_id || '',
+    totalAmount: Number(r.total_amount) || 0,
+    settledAmount: Number(r.settled_amount) || 0,
+    dueDate: r.due_date || '',
+    expectedDate: r.expected_date || '',
+    autoProject: Number(r.auto_project) === 1,
+    notes: r.notes || '',
+    createdAt: r.created_at || '',
+    invoiceDate: r.invoice_date || (r.created_at ? String(r.created_at).slice(0, 10) : '')
+  });
+}
+
+function map_faRow(r) {
+  return ({
+    id: r.id,
+    projectId: r.project_id,
+    name: r.name,
+    assetTag: r.asset_tag || '',
+    accountId: r.account_id || '',
+    purchaseDate: r.purchase_date || '',
+    cost: Number(r.cost) || 0,
+    residualValue: Number(r.residual_value) || 0,
+    usefulLifeMonths: Math.max(1, Number(r.useful_life_months) || 60),
+    status: r.status === 'DISPOSED' ? 'DISPOSED' : 'ACTIVE',
+    disposalDate: r.disposal_date || '',
+    disposalProceeds: Number(r.disposal_proceeds) || 0,
+    linkedTxId: r.linked_tx_id || '',
+    disposalTxId: r.disposal_tx_id || '',
+    notes: r.notes || '',
+    createdAt: r.created_at || '',
+    serialNumber: r.serial_number || '',
+    allocatedTo: r.allocated_to || '',
+    allocationHistory: parseAllocationHistory(r.allocation_history),
+    buyerName: r.buyer_name || '',
+    disposalArapId: r.disposal_arap_id || '',
+    financing: parseFinancing(r.financing)
+  });
+}
+
+// Any project's data, for reports that cover other or several projects.
+// The active project comes from memory (it may have unsaved edits); others
+// are read from the database.
+function loadProjectDataset(pid) {
+  const project = (store.state.projects || []).find(p => p.id === pid);
+  if (!project) return null;
+  if (pid === store.state.activeProjectId) {
+    return {
+      project: { ...project, openingBalance: Number(store.state.initialOpeningBalance) || 0, currency: store.state.currency, anchorDate: store.state.anchorDate },
+      accounts: store.state.accounts, entries: store.state.entries,
+      arapItems: store.state.arapItems || [], fixedAssets: store.state.fixedAssets || []
+    };
+  }
+  if (!store.db) return null;
+  return {
+    project,
+    accounts: queryAllObjects('SELECT * FROM coa WHERE project_id = ? ORDER BY code ASC;', [pid]).map(map_coaRow),
+    entries: queryAllObjects('SELECT * FROM transactions WHERE project_id = ?;', [pid]).map(map_txRow),
+    arapItems: queryAllObjects('SELECT * FROM arap_items WHERE project_id = ? ORDER BY due_date ASC;', [pid]).map(map_arapRow),
+    fixedAssets: queryAllObjects('SELECT * FROM fixed_assets WHERE project_id = ? ORDER BY purchase_date ASC;', [pid]).map(map_faRow)
+  };
 }
 
 function syncStateFromSQLite() {
@@ -323,75 +498,34 @@ function syncStateFromSQLite() {
   }
 
   const coaRows = queryAllObjects('SELECT * FROM coa WHERE project_id = ? ORDER BY code ASC;', [activeId]);
-  store.state.accounts = coaRows.map(r => ({
-    id: r.id,
-    projectId: r.project_id,
-    parentId: r.parent_id || null,
-    level: Number(r.level) || 2,
-    code: r.code,
-    name: r.name,
-    type: r.type,
-    category: r.category || '',
-    createdAt: r.created_at || ''
-  }));
+  store.state.accounts = coaRows.map(map_coaRow);
 
   const txRows = queryAllObjects('SELECT * FROM transactions WHERE project_id = ?;', [activeId]);
-  store.state.entries = txRows.map(r => normalizeEntry({
-    id: r.id,
-    projectId: r.project_id,
-    accountId: r.account_id,
-    periodIndex: Number(r.period_index) || 0,
-    periodKey: r.period_key || r.date || '',
-    date: r.date || r.period_key || '',
-    amount: Number(r.amount) || 0,
-    note: r.note || '',
-    rating: Number(r.rating) || 0,
-    isRecurring: Number(r.is_recurring) || 0,
-    arapId: r.arap_id || null,
-    updatedAt: r.updated_at || '',
-    status: r.status || '',
-    settledAmount: Number(r.settled_amount) || 0,
-    actualDate: r.actual_date || '',
-    txRef: r.tx_ref || '',
-    createdAt: r.created_at || ''
-  }));
+  store.state.entries = txRows.map(map_txRow);
 
   const arapRows = queryAllObjects('SELECT * FROM arap_items WHERE project_id = ? ORDER BY due_date ASC;', [activeId]);
-  store.state.arapItems = arapRows.map(r => ({
-    id: r.id,
-    projectId: r.project_id,
-    kind: r.kind,
-    partyName: r.party_name,
-    reference: r.reference || '',
-    accountId: r.account_id || '',
-    totalAmount: Number(r.total_amount) || 0,
-    settledAmount: Number(r.settled_amount) || 0,
-    dueDate: r.due_date || '',
-    expectedDate: r.expected_date || '',
-    autoProject: Number(r.auto_project) === 1,
-    notes: r.notes || '',
-    createdAt: r.created_at || ''
-  }));
+  store.state.arapItems = arapRows.map(map_arapRow);
 
   const faRows = queryAllObjects('SELECT * FROM fixed_assets WHERE project_id = ? ORDER BY purchase_date ASC;', [activeId]);
-  store.state.fixedAssets = faRows.map(r => ({
-    id: r.id,
-    projectId: r.project_id,
-    name: r.name,
-    assetTag: r.asset_tag || '',
-    accountId: r.account_id || '',
-    purchaseDate: r.purchase_date || '',
-    cost: Number(r.cost) || 0,
-    residualValue: Number(r.residual_value) || 0,
-    usefulLifeMonths: Math.max(1, Number(r.useful_life_months) || 60),
-    status: r.status === 'DISPOSED' ? 'DISPOSED' : 'ACTIVE',
-    disposalDate: r.disposal_date || '',
-    disposalProceeds: Number(r.disposal_proceeds) || 0,
-    linkedTxId: r.linked_tx_id || '',
-    disposalTxId: r.disposal_tx_id || '',
-    notes: r.notes || '',
-    createdAt: r.created_at || ''
-  }));
+  store.state.fixedAssets = faRows.map(map_faRow);
+}
+
+function parseFinancing(text) {
+  if (!text) return null;
+  try {
+    const f = JSON.parse(text);
+    return f && typeof f === 'object' ? f : null;
+  } catch { return null; }
+}
+
+function parseAllocationHistory(text) {
+  if (!text) return [];
+  try {
+    const list = JSON.parse(text);
+    return Array.isArray(list) ? list.filter(h => h && typeof h === 'object') : [];
+  } catch (e) {
+    return [];
+  }
 }
 
 async function saveState() {
@@ -399,6 +533,7 @@ async function saveState() {
 }
 
 export {
+  loadProjectDataset,
   buildInitialCleanState,
   buildStandardTwoLevelCOA,
   initSQLiteSchema,

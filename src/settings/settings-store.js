@@ -25,7 +25,8 @@ const DEFAULT_APP_SETTINGS = {
       { id: 'prt_80', name: '80mm receipt printer', paperSize: '80mm', orientation: 'portrait', marginMm: 3, scalePct: 55, isDefault: false }
     ]
   },
-  staff: { autoLockMinutes: 0 }
+  staff: { autoLockMinutes: 0 },
+  view: { mode: 'ALL', basis: 'CASH', statuses: ['PAID', 'APPROVED', 'DUE', 'FORECAST'] }
 };
 const PAPER_SIZES = { A4: 'A4', Letter: 'Letter', Legal: 'Legal', A5: 'A5', '80mm': '80mm 297mm', '58mm': '58mm 297mm' };
 
@@ -48,6 +49,7 @@ const PERMISSIONS = [
   { key: 'act.settle', group: 'Actions', label: 'Settle payments & receipts' },
   { key: 'act.cancelReverse', group: 'Actions', label: 'Cancel / reverse transactions' },
   { key: 'act.assetDispose', group: 'Actions', label: 'Dispose of fixed assets' },
+  { key: 'act.assetDisposalEdit', group: 'Actions', label: 'Correct asset disposals (date, value, buyer)' },
   { key: 'act.delete', group: 'Actions', label: 'Delete records (assets, accounts, projects, invoices)' },
   { key: 'act.clearFigures', group: 'Actions', label: 'Clear all figures' },
   { key: 'act.export', group: 'Actions', label: 'Export, print & download backups' },
@@ -102,6 +104,7 @@ function readJSONSetting(key) {
 }
 
 function loadAppSettings() {
+  store.capexPlans = null; // saved CAPEX plans are re-read from this database when next needed
   store.appSettings = mergeSettings(DEFAULT_APP_SETTINGS, readJSONSetting('app_settings'));
   store.appSettings.printing.profiles = (store.appSettings.printing.profiles || []).filter(p => p && p.id && p.name);
   if (!store.appSettings.printing.profiles.length) store.appSettings.printing.profiles = JSON.parse(JSON.stringify(DEFAULT_APP_SETTINGS.printing.profiles));

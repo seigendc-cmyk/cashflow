@@ -31,6 +31,7 @@ function printProfileCSS(profile) {
   const scale = Math.max(30, Math.min(200, Number(p.scalePct) || 100)) / 100;
   return `@page { size: ${size}${orientation}; margin: ${margin}mm; }
     body { zoom: ${scale}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .no-print { display: none !important; }
     @media print { body { padding: 0 !important; } }`;
 }
 

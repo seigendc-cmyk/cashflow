@@ -4,35 +4,74 @@ const { APP, LEGACY, OUT: S, NM } = require('./paths.cjs');
 const NEW = APP;
 
 (async () => {
-  const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 1500, height: 950 } });
-  await ctx.route('**/*', r => {
-    const u = r.request().url();
-    if (u.includes('sql-wasm.js')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.js'), contentType: 'application/javascript' });
-    if (u.endsWith('sql-wasm.wasm')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.wasm'), contentType: 'application/wasm' });
-    if (u.includes('tailwindcss')) return r.fulfill({ body: '', contentType: 'application/javascript' });
-    if (u.startsWith('http://localhost')) return r.fulfill({ body: fs.readFileSync(NEW), contentType: 'text/html' });
-    if (u.startsWith('file:') || u.startsWith('data:')) return r.continue();
-    return r.fulfill({ body: '', contentType: 'application/javascript' });
-  });
-  // Fake pickers backed by the origin-private file system (real file handles).
-  await ctx.addInitScript(() => {
-    const pick = async () => (await navigator.storage.getDirectory()).getFileHandle(localStorage.getItem('__pickName') || 'LedgerFlow-data.sqlite', { create: true });
-    window.showSaveFilePicker = async () => pick();
-    window.showOpenFilePicker = async () => [await pick()];
-    if (localStorage.getItem('__denyPerm') === '1') {
-      const proto = Object.getPrototypeOf(Object.getPrototypeOf(FileSystemFileHandle.prototype)) || FileSystemHandle.prototype;
-      FileSystemHandle.prototype.queryPermission = async () => 'prompt';
-      FileSystemHandle.prototype.requestPermission = async () => { localStorage.setItem('__denyPerm', '0'); return 'granted'; };
-    }
-  });
+  // A profile folder on disk keeps IndexedDB, localStorage and the
+  // origin-private files, so the browser can be restarted mid-test.
+  const path = require('path');
+  const PROFILE = path.join(S, 'storage-profile');
+  fs.rmSync(PROFILE, { recursive: true, force: true });
+  const setupContext = async (c) => {
+    await c.route('**/*', r => {
+      const u = r.request().url();
+      if (u.includes('sql-wasm.js')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.js'), contentType: 'application/javascript' });
+      if (u.endsWith('sql-wasm.wasm')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.wasm'), contentType: 'application/wasm' });
+      if (u.includes('tailwindcss')) return r.fulfill({ body: '', contentType: 'application/javascript' });
+      // This suite is about storage, not the installable app: no manifest or service worker here.
+      if (u.startsWith('http://localhost') && /\/(sw\.js|manifest\.webmanifest|icons\/)/.test(u)) return r.fulfill({ status: 404, body: '' });
+      if (u.startsWith('http://localhost')) return r.fulfill({ body: fs.readFileSync(NEW), contentType: 'text/html' });
+      if (u.startsWith('file:') || u.startsWith('data:')) return r.continue();
+      return r.fulfill({ body: '', contentType: 'application/javascript' });
+    });
+    // Fake pickers backed by the origin-private file system (real file handles).
+    await c.addInitScript(() => {
+      const pick = async () => (await navigator.storage.getDirectory()).getFileHandle(localStorage.getItem('__pickName') || 'LedgerFlow-data.sqlite', { create: true });
+      window.showSaveFilePicker = async () => pick();
+      window.showOpenFilePicker = async () => [await pick()];
+      if (localStorage.getItem('__denyPerm') === '1') {
+        const proto = Object.getPrototypeOf(Object.getPrototypeOf(FileSystemFileHandle.prototype)) || FileSystemHandle.prototype;
+        FileSystemHandle.prototype.queryPermission = async () => 'prompt';
+        FileSystemHandle.prototype.requestPermission = async () => { localStorage.setItem('__denyPerm', '0'); return 'granted'; };
+      }
+    });
+  };
+  const launch = async () => {
+    const c = await chromium.launchPersistentContext(PROFILE, { viewport: { width: 1500, height: 950 }, serviceWorkers: 'block' });
+    await setupContext(c);
+    for (const pg of c.pages()) await pg.close();
+    return c;
+  };
+  let ctx = await launch();
   const errs = [];
   const check = (cond, msg) => console.log((cond ? 'PASS ' : 'FAIL ') + msg);
-  const p = await ctx.newPage();
-  p.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
-  p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
-  p.on('dialog', d => d.accept());
+  let p;
+  const openPage = async () => {
+    p = await ctx.newPage();
+    p.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
+    p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+    p.on('dialog', d => d.accept());
+  };
+  await openPage();
   const URL = 'http://localhost:8765/cashflow_manager.html';
+  // Restart the app. Some Windows builds of the test browser close the tab,
+  // or shut down entirely, during a reload. Reopening on the same profile is
+  // the same as restarting the app, so carry on.
+  const restart = async (wait) => {
+    try {
+      await p.reload(); await p.waitForTimeout(wait);
+    } catch (e) {
+      if (!/closed|crash/i.test(e.message)) throw e;
+      try {
+        await openPage();
+        console.log('note: test browser closed the tab on reload; reopened the app in a new tab');
+      } catch (e2) {
+        // The whole browser went down: start it again on the same profile.
+        console.log('note: test browser shut down on reload; restarted it with the same saved data');
+        try { await ctx.close(); } catch (e3) { /* already gone */ }
+        ctx = await launch();
+        await openPage();
+      }
+      await p.goto(URL); await p.waitForTimeout(wait);
+    }
+  };
   await p.goto(URL); await p.waitForTimeout(2000);
 
   const readFile = () => p.evaluate(async () => {
@@ -65,7 +104,7 @@ const NEW = APP;
     await idbPut(key, rec);
     localStorage.removeItem('ledgerflow_sqlite_v3'); // force use of slots only
   });
-  await p.reload(); await p.waitForTimeout(2000);
+  await restart(2000);
   const rep = await p.evaluate(() => storageLoadReport);
   check(rep.usedOlderCopy && await hasEntry('t1') && !(await hasEntry('t2')), `damaged newest copy skipped, previous save loaded (${rep.source})`);
   const notice = await p.locator('#appNotice').textContent();
@@ -90,7 +129,7 @@ const NEW = APP;
 
   // 4. Reload, permission still granted, file unchanged -> reconnects silently
   await addEntry('t5', 500);
-  await p.reload(); await p.waitForTimeout(2200);
+  await restart(2200);
   check(await p.evaluate(() => disk.status) === 'connected' && await p.isHidden('#diskConflictModal'), 'after restart the unchanged file reconnects without questions');
   await addEntry('t6', 600);
   f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
@@ -101,7 +140,7 @@ const NEW = APP;
     for (const k of ['slot_A', 'slot_B', 'disk_file_link', 'replaced_copy']) await idbDelete(k);
     localStorage.removeItem('ledgerflow_sqlite_v3');
   });
-  await p.reload(); await p.waitForTimeout(2000);
+  await restart(2000);
   check(!(await hasEntry('t6')), 'with browser data wiped the app starts empty');
   await p.click('[data-nav="data"]'); await p.waitForTimeout(200);
   await p.click('#diskOpenBtn'); await p.waitForTimeout(1000);
@@ -117,7 +156,7 @@ const NEW = APP;
     const w = await disk.handle.createWritable(); await w.write(bytes); await w.close();
   });
   const otherCrc = (await readFile()).crc;
-  await p.reload(); await p.waitForTimeout(2200);
+  await restart(2200);
   check(await p.isVisible('#diskConflictModal') && await p.evaluate(() => disk.status) === 'conflict', 'a file changed elsewhere opens the "which copy" chooser');
   await p.screenshot({ path: S + '/disk_conflict.png' });
   await addEntry('t7', 700).catch(() => {});
@@ -131,14 +170,14 @@ const NEW = APP;
     const bytes = probe.export(); probe.close();
     const w = await disk.handle.createWritable(); await w.write(bytes); await w.close();
   });
-  await p.reload(); await p.waitForTimeout(2200);
+  await restart(2200);
   await p.click("text=Keep the app's copy"); await p.waitForTimeout(800);
   f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
   check(f.crc === appCrc && await p.evaluate(() => state.projects.some(x => x.id === 'p_other')), '"Keep the app\'s copy" overwrites the file with the app data');
 
   // 8. Permission needs re-granting after restart -> banner + Reconnect
   await p.evaluate(() => localStorage.setItem('__denyPerm', '1'));
-  await p.reload(); await p.waitForTimeout(2200);
+  await restart(2200);
   const bannerVis = await p.isVisible('#diskFileBanner');
   check(bannerVis && await p.evaluate(() => disk.status) === 'needs-permission', 'when Chrome asks again, a Reconnect banner appears');
   await p.screenshot({ path: S + '/disk_reconnect.png' });
@@ -159,7 +198,7 @@ const NEW = APP;
   await p.waitForTimeout(500);
   f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
   check(f.crc === appCrc, 'rapid changes: file ends with the latest data');
-  await p.reload(); await p.waitForTimeout(2200);
+  await restart(2200);
   check(await hasEntry('burst7'), 'rapid changes survive a restart');
 
   // 10. Unlink
@@ -168,5 +207,5 @@ const NEW = APP;
   check(await p.evaluate(async () => disk.status === 'none' && !(await idbGet('disk_file_link'))) && await p.isHidden('#diskStatusChip'), 'unlinking stops saving to the file');
 
   console.log(errs.length ? errs.join('\n') : 'no page errors');
-  await b.close();
+  await ctx.close();
 })();
