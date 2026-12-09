@@ -13,7 +13,11 @@ function serve() {
   return new Promise(resolve => {
     const server = http.createServer((req, res) => {
       let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      // Behave like Cloudflare Pages: /index.html and *.html redirect to pretty URLs.
+      if (p.endsWith('/index.html')) { res.writeHead(308, { Location: p.slice(0, -'index.html'.length) }); res.end(); return; }
+      if (p.endsWith('.html')) { res.writeHead(308, { Location: p.slice(0, -5) }); res.end(); return; }
       if (p.endsWith('/')) p += 'index.html';
+      else if (!path.extname(p) && fs.existsSync(path.join(DIST, p + '.html'))) p += '.html';
       const file = path.join(DIST, path.normalize(p).replace(/^([/\\])+/, ''));
       if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -49,6 +53,7 @@ function serve() {
     check(r.ok() && r.headers()['content-type'] === 'image/png', `icon ${i.src} is served`);
   }
   const sw = await (await p.request.get(base + 'sw.js')).text();
+  check(fs.existsSync(path.join(DIST, '_headers')) && /\/sw\.js\s+Cache-Control: no-cache/.test(fs.readFileSync(path.join(DIST, '_headers'), 'utf8')), 'Cloudflare _headers file is in dist and keeps sw.js uncached');
   check(!sw.includes('__LEDGERFLOW_BUILD__') && /const VERSION = '[0-9a-f]{12}'/.test(sw), 'service worker is stamped with the build id');
 
   // Service worker takes control; Chrome's own installability check passes
@@ -67,6 +72,12 @@ function serve() {
   await p.reload(); await p.waitForFunction(() => window.__lfBooted === true, null, { timeout: 20000 });
   check(await p.evaluate(() => state.initialOpeningBalance) === 4321, 'offline: the app opens from the cache with its data');
   check(await p.isVisible('#gridContainer, #dashboardModal, main'), 'offline: the dashboard renders');
+  // Pretty-URL redirects (as on Cloudflare Pages) still open offline
+  await ctx.setOffline(false);
+  await p.goto(base + 'index.html'); await p.waitForFunction(() => window.__lfBooted === true, null, { timeout: 20000 });
+  await ctx.setOffline(true);
+  await p.goto(base); await p.waitForFunction(() => window.__lfBooted === true, null, { timeout: 20000 });
+  check(p.url().split('#')[0] === base, 'offline after a redirected visit: the app still opens (' + p.url() + ' vs ' + base + ')');
   await ctx.setOffline(false);
 
   // Install button: hidden until the browser offers installation

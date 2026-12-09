@@ -1,0 +1,12 @@
+# Cloudflare Pages headers (ignored by other hosts).
+# The service worker and manifest must always be re-checked so installed
+# copies pick up a new upload.
+/sw.js
+  Cache-Control: no-cache
+  Service-Worker-Allowed: /
+/manifest.webmanifest
+  Cache-Control: no-cache
+  Content-Type: application/manifest+json
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin

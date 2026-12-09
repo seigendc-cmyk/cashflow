@@ -5,7 +5,9 @@
  * this browser's storage on this device and is never sent anywhere. */
 const VERSION = '__LEDGERFLOW_BUILD__';
 const CACHE = 'ledgerflow-' + VERSION;
-const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
+// No './index.html': hosts such as Cloudflare Pages redirect it to './', and a
+// redirected response cannot be used to open the app offline.
+const CORE = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -33,14 +35,13 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && !res.redirected) {
             const copy = res.clone();
             caches.open(CACHE).then((c) => c.put(url.pathname.endsWith('/') ? './' : req, copy));
           }
           return res;
         })
         .catch(() => caches.match(req, { ignoreSearch: true })
-          .then((hit) => hit || caches.match('./index.html'))
           .then((hit) => hit || caches.match('./')))
     );
     return;
@@ -48,7 +49,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok && res.type === 'basic') {
+      if (res.ok && res.type === 'basic' && !res.redirected) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(req, copy));
       }

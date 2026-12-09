@@ -149,6 +149,12 @@ file it works as before.
    (or use the browser menu › Install LedgerFlow). On iPhone or iPad: Share ›
    *Add to Home Screen*.
 
+**From GitHub (publishes on every push):** push this folder to a GitHub
+repository, then in Cloudflare: Workers & Pages › Create › Pages › *Connect
+to Git*, pick the repository and set **Build command** `npm run build`,
+**Build output directory** `dist`. `.nvmrc` pins Node 22 for the build.
+`public/_headers` keeps `sw.js` uncached on Cloudflare.
+
 Each upload gets a new build id, so installed copies pick up the new version
 the next time they open online.
 
