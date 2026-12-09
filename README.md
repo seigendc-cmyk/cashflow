@@ -155,6 +155,20 @@ to Git*, pick the repository and set **Build command** `npm run build`,
 **Build output directory** `dist`. `.nvmrc` pins Node 22 for the build.
 `public/_headers` keeps `sw.js` uncached on Cloudflare.
 
+**Install button.** *Install app* appears in the sidebar only in an
+ordinary browser tab, and only when the browser offers installation. It
+never appears inside the installed app (display mode `standalone`, or an
+iPhone/iPad home-screen app), and it goes away as soon as the app is
+installed. In a browser tab everything else works the same.
+
+**Browser controls around the installed window.** The title bar of an
+installed app (the ⋮ menu with *Open in Chrome*, extension icons, the
+back/reload arrows Chrome adds when needed) belongs to Chrome, not to
+LedgerFlow, and a web app cannot remove it. LedgerFlow adds no such controls
+of its own. Extension icons show only for extensions allowed on the site:
+right-click the icon › *This can read and change site data* › *When you
+click the extension*.
+
 Each upload gets a new build id, so installed copies pick up the new version
 the next time they open online.
 

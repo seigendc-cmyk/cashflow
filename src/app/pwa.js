@@ -25,16 +25,37 @@ function addHeadLink(rel, href, extra = {}) {
   document.head.appendChild(link);
 }
 
+// Display modes in which LedgerFlow runs as an installed app, not a browser tab.
+const APP_MODES = ['standalone', 'fullscreen', 'window-controls-overlay'];
+let installedThisSession = false;
+
 function isStandalone() {
-  return window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (window.navigator.standalone === true) return true; // iPhone / iPad home-screen app
+  return APP_MODES.some(m => window.matchMedia?.(`(display-mode: ${m})`).matches);
 }
 
-function setInstallButton(visible) {
+// The install button shows only when the browser has offered installation
+// (beforeinstallprompt), the app is in an ordinary tab and was not just installed.
+function canOfferInstall() {
+  return !!deferredPrompt && !isStandalone() && !installedThisSession;
+}
+
+function updateInstallUI() {
+  const standalone = isStandalone();
+  document.documentElement.dataset.displayMode = standalone ? 'standalone' : 'browser';
+  if (standalone) deferredPrompt = null;
   const btn = document.getElementById('installAppBtn');
-  if (btn) btn.classList.toggle('hidden', !visible);
+  if (btn) btn.classList.toggle('hidden', !canOfferInstall());
 }
 
 function initPWA() {
+  updateInstallUI();
+  // Follow switches between tab and app window (e.g. "Open in app").
+  for (const m of APP_MODES) {
+    const mq = window.matchMedia?.(`(display-mode: ${m})`);
+    if (mq?.addEventListener) mq.addEventListener('change', updateInstallUI);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', updateInstallUI, { once: true });
   if (!isWebHosted()) return;
   addHeadLink('manifest', 'manifest.webmanifest');
   addHeadLink('icon', 'icons/favicon-32.png', { type: 'image/png' });
@@ -42,13 +63,14 @@ function initPWA() {
 
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
-    deferredPrompt = e;
-    setInstallButton(true);
+    deferredPrompt = isStandalone() || installedThisSession ? null : e;
+    updateInstallUI();
   });
   window.addEventListener('appinstalled', () => {
+    installedThisSession = true;
     deferredPrompt = null;
-    setInstallButton(false);
-    showNotice('LedgerFlow is installed. Open it from your Start menu, desktop or home screen.', 'success');
+    updateInstallUI();
+    if (!isStandalone()) showNotice('LedgerFlow is installed. Open it from your Start menu, desktop or home screen.', 'success');
   });
 
   // The dev server changes files constantly; caching them would get in the way.
@@ -59,24 +81,25 @@ function initPWA() {
 }
 
 async function installApp() {
-  if (!deferredPrompt) {
-    showNotice(isStandalone()
-      ? 'LedgerFlow is already running as an installed app.'
-      : 'Use your browser menu to install: in Chrome or Edge choose "Install LedgerFlow"; on iPhone or iPad tap Share, then "Add to Home Screen".', 'info');
-    return;
-  }
+  // Only reachable from the install button, which shows only when installation is available.
+  if (!canOfferInstall()) { updateInstallUI(); return; }
   const prompt = deferredPrompt;
-  deferredPrompt = null;
-  setInstallButton(false);
-  prompt.prompt();
-  try { await prompt.userChoice; } catch { /* dismissed */ }
+  deferredPrompt = null; // a prompt can be shown once; the browser offers a new one later if dismissed
+  updateInstallUI();
+  try {
+    await prompt.prompt();
+    const choice = await prompt.userChoice;
+    if (choice?.outcome === 'accepted') installedThisSession = true;
+  } catch { /* dismissed or not allowed */ }
+  updateInstallUI();
 }
 
 function pwaStatus() {
   return {
     webHosted: isWebHosted(),
     standalone: isStandalone(),
-    canPrompt: !!deferredPrompt,
+    canPrompt: canOfferInstall(),
+    installButtonVisible: !document.getElementById('installAppBtn')?.classList.contains('hidden'),
     serviceWorker: !!navigator.serviceWorker?.controller
   };
 }

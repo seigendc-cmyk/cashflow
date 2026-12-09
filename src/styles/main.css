@@ -4,3 +4,9 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Installed app window: never show the install button, whatever the script state. */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: window-controls-overlay) {
+  #installAppBtn { display: none !important; }
+}
+html[data-display-mode="standalone"] #installAppBtn { display: none !important; }
