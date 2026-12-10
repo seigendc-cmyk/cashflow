@@ -410,7 +410,6 @@ function renderDiskStatus() {
   const linkBtn = document.getElementById('diskLinkBtn');
   const openBtn = document.getElementById('diskOpenBtn');
   const unlinkBtn = document.getElementById('diskUnlinkBtn');
-  const unsupported = document.getElementById('diskUnsupportedNote');
   const name = escapeHTMLSafe(disk.name);
   const savedTime = disk.lastSavedAt ? disk.lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
 
@@ -469,7 +468,6 @@ function renderDiskStatus() {
   if (linkBtn) linkBtn.classList.toggle('hidden', !supported);
   if (openBtn) openBtn.classList.toggle('hidden', !supported);
   if (unlinkBtn) unlinkBtn.classList.toggle('hidden', !disk.handle);
-  if (unsupported) unsupported.classList.toggle('hidden', supported);
   if (linkBtn) linkBtn.textContent = disk.handle ? 'Save to a different file…' : 'Create data file…';
 }
 

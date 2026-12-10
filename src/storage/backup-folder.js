@@ -281,6 +281,8 @@ function renderBackupFolderStatus() {
   if (reconnect) reconnect.classList.toggle('hidden', !(folder.handle && (folder.status === 'needs-permission' || folder.status === 'error')));
   if (stop) stop.classList.toggle('hidden', !folder.handle);
   if (keep) { keep.value = String(folder.keep); keep.disabled = folder.status === 'unsupported'; }
+  // Nothing to keep where folders are not available (phones and tablets)
+  document.getElementById('backupKeepRow')?.classList.toggle('hidden', folder.status === 'unsupported');
 }
 
 export {

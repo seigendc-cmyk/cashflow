@@ -84,6 +84,9 @@ function initAdminLayer() {
 // the dev server's module loading), start straight away: waiting for an
 // event that has already fired would leave a blank page.
 function startApp() {
+  // Phones get a message instead of the app (see index.html): no start-up,
+  // no offline cache and no install offer there.
+  if (window.__lfPhone) return;
   try { initPWA(); } catch (e) { console.warn('PWA setup skipped:', e); }
   bootstrapSQLiteApp()
     .then(() => { window.__lfBooted = true; })

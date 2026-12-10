@@ -80,7 +80,7 @@
   }
   .tab[aria-selected="true"] { @apply text-zinc-900; }
   .tab[aria-selected="true"]::after { content: ''; @apply absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-zinc-900; }
-  .segmented { @apply inline-flex items-center rounded-lg bg-zinc-100 p-0.5 border border-zinc-200; }
+  .segmented { @apply inline-flex flex-wrap max-w-full items-center rounded-lg bg-zinc-100 p-0.5 border border-zinc-200; }
   .seg-btn { @apply h-7 px-3 rounded-md text-xs font-medium text-zinc-600 cursor-pointer whitespace-nowrap transition-colors hover:text-zinc-900; }
   .seg-btn[aria-pressed="true"] { @apply bg-white text-zinc-900 shadow-sm; }
 

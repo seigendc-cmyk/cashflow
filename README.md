@@ -161,6 +161,13 @@ tab or the downloaded `.html` file; phones and tablets cannot write files).
 
 ## Install as an app (PWA) and hosting
 
+**Computers and tablets only.** On a phone (screen shorter side under 600px
+with touch, or a mobile browser) LedgerFlow shows a message instead of the
+app, does not start and offers no install. The check is in a small script at
+the top of `index.html`; it uses the screen size, so a narrow window on a
+computer still opens the app. Tablets get the full app (they cannot save to a
+file or backup folder; they use Download backup file).
+
 The app lives at https://ledgerflow.seigencl.com. The old address
 https://cashflow.pages.dev opens the new one (the same page), set in a
 small script at the top of `index.html`. Cloudflare preview links
