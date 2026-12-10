@@ -3,6 +3,7 @@
  */
 
 import { store } from '../core/store.js';
+import { ageBandDefs, bandIndexFor, currentAgeBands } from '../core/age-bands.js';
 import { accumulatedDepreciationAt, assetDisposalGainLoss, bookValueAt, depreciationBetween, lastAllocation, monthlyDepreciation } from '../assets/fixed-assets.js';
 import { formatISODate, generatePeriods, parseLocalDate } from '../core/dates.js';
 import { getDefaultPrintProfile, populatePrintProfileSelect, printProfileCSS } from '../printing/print-profiles.js';
@@ -479,8 +480,10 @@ function renderFinancialReport() {
 
   if (store.activeReportTab === 'WORKING_CAP') {
     const today = parseLocalDate(formatISODate(new Date()));
+    const bandEnds = currentAgeBands();
+    const bandDefs = ageBandDefs(bandEnds);
     const computeAgingBuckets = (kind) => {
-      const buckets = { current: 0, d1_30: 0, d31_60: 0, d60_plus: 0, totalOpen: 0, count: 0 };
+      const buckets = { bands: bandDefs.map(() => 0), totalOpen: 0, count: 0 };
       store.state.arapItems.filter(i => i.kind === kind).forEach(item => {
         const bal = Math.max(0, (Number(item.totalAmount) || 0) - (Number(item.settledAmount) || 0));
         if (bal <= 0.005) return;
@@ -488,13 +491,12 @@ function renderFinancialReport() {
         buckets.totalOpen += bal;
         const due = parseLocalDate(item.dueDate);
         const diffDays = Math.floor((today - due) / (1000 * 60 * 60 * 24));
-        if (diffDays <= 0) buckets.current += bal;
-        else if (diffDays <= 30) buckets.d1_30 += bal;
-        else if (diffDays <= 60) buckets.d31_60 += bal;
-        else buckets.d60_plus += bal;
+        buckets.bands[bandIndexFor(diffDays, bandEnds)] += bal;
       });
       return buckets;
     };
+    const bandTone = i => i === 0 ? '' : i === bandDefs.length - 1 ? 'text-rose-700 font-semibold' : i > 1 ? 'text-amber-700' : '';
+    const bandCells = aging => aging.bands.map((v, i) => `<td class="px-4 py-3 text-right font-mono ${bandTone(i)}">${formatCurrency(v)}</td>`).join('');
 
     const arAging = computeAgingBuckets('DEBTOR');
     const apAging = computeAgingBuckets('CREDITOR');
@@ -527,28 +529,19 @@ function renderFinancialReport() {
             <thead class="bg-zinc-50 text-zinc-600 border-b border-zinc-200">
               <tr>
                 <th class="px-4 py-2.5 font-semibold">Ledger Category</th>
-                <th class="px-4 py-2.5 text-right font-semibold">Not Yet Due (Current)</th>
-                <th class="px-4 py-2.5 text-right font-semibold">1 – 30 Days Overdue</th>
-                <th class="px-4 py-2.5 text-right font-semibold">31 – 60 Days Overdue</th>
-                <th class="px-4 py-2.5 text-right font-semibold">60+ Days Overdue</th>
+                ${bandDefs.map((d, i) => `<th class="px-4 py-2.5 text-right font-semibold">${i === 0 ? 'Current (not yet due)' : escapeHTML(d.label) + ' overdue'}</th>`).join('')}
                 <th class="px-4 py-2.5 text-right font-semibold">Total Outstanding</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200">
               <tr>
                 <td class="px-4 py-3 font-bold text-zinc-800">Debtors (Accounts Receivable)</td>
-                <td class="px-4 py-3 text-right font-mono">${formatCurrency(arAging.current)}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatCurrency(arAging.d1_30)}</td>
-                <td class="px-4 py-3 text-right font-mono text-amber-700">${formatCurrency(arAging.d31_60)}</td>
-                <td class="px-4 py-3 text-right font-mono text-rose-700 font-semibold">${formatCurrency(arAging.d60_plus)}</td>
+                ${bandCells(arAging)}
                 <td class="px-4 py-3 text-right font-mono font-bold text-zinc-900 bg-zinc-50/40">${formatCurrency(arAging.totalOpen)}</td>
               </tr>
               <tr>
                 <td class="px-4 py-3 font-bold text-purple-800">Creditors (Accounts Payable)</td>
-                <td class="px-4 py-3 text-right font-mono">${formatCurrency(apAging.current)}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatCurrency(apAging.d1_30)}</td>
-                <td class="px-4 py-3 text-right font-mono text-amber-700">${formatCurrency(apAging.d31_60)}</td>
-                <td class="px-4 py-3 text-right font-mono text-rose-700 font-semibold">${formatCurrency(apAging.d60_plus)}</td>
+                ${bandCells(apAging)}
                 <td class="px-4 py-3 text-right font-mono font-bold text-purple-900 bg-purple-50/40">${formatCurrency(apAging.totalOpen)}</td>
               </tr>
             </tbody>

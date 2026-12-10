@@ -13,7 +13,7 @@ The dashboard answers two questions: how much cash do I have now, and how much w
 **Cash position today** (second row):
 
 - **Actual cash (settled)**: opening balance plus everything received, less everything paid.
-- **Approved commitments**: what you have agreed to pay but not yet paid.
+- **Approved commitments**: what you have agreed to pay but not yet paid ({{committed}}).
 - **Available cash**: actual cash less approved commitments.
 - **Owed to you** and **You owe**: open debtors and creditors.
 
@@ -34,12 +34,14 @@ Cells can be changed only in the planning view.
 <!-- id: dashboard-views | screens: | keywords: view, filter, actual, committed, forecast, accrual, cash basis -->
 The filter bar decides which entries count, and when.
 
+**Show** chooses which entries count. [[Show me: dashboard-show-switch | Show: which entries count.]]
+
 - **Actual cash**: only money already paid or received, on the day it moved.
 - **Actual + committed**: adds approved and due items, and the unpaid part of partly settled items.
 - **Actual + committed + forecast**: the full plan. Only in this view can grid figures be changed.
 - **Custom**: tick any mix of stages.
 
-**Accrual basis** counts income and costs on the date they were incurred (or the invoice date), whether paid or not, and shows fixed assets as depreciation instead of the purchase payment.
+**Basis** chooses when they count. {{Accrual|Accrual basis}} counts income and costs on the date they were incurred (or the invoice date), whether paid or not, and shows fixed assets as depreciation instead of the purchase payment. [[Show me: dashboard-basis-switch | Basis: count them when paid (cash), or when incurred (accrual).]]
 
 Low-cash warnings always use the full plan.
 

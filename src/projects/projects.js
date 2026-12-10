@@ -96,6 +96,8 @@ async function handleCreateProject(event) {
   store.state.entries = [];
   store.state.arapItems = [];
   store.state.fixedAssets = [];
+  store.state.parties = [];
+  store.state.partyCredits = [];
 
   await writeStateToSQLite();
   document.getElementById('newProjectName').value = '';
@@ -111,6 +113,8 @@ async function deleteProjectDataset(projectId) {
   if (!ok) return;
   store.db.run('DELETE FROM transactions WHERE project_id = ?;', [projectId]);
   store.db.run('DELETE FROM arap_items WHERE project_id = ?;', [projectId]);
+  store.db.run('DELETE FROM parties WHERE project_id = ?;', [projectId]);
+  store.db.run('DELETE FROM party_credits WHERE project_id = ?;', [projectId]);
   store.db.run('DELETE FROM transaction_audit_log WHERE project_id = ?;', [projectId]);
   store.db.run('DELETE FROM fixed_assets WHERE project_id = ?;', [projectId]);
   store.db.run('DELETE FROM coa WHERE project_id = ?;', [projectId]);

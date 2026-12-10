@@ -14,7 +14,7 @@ import { persistSQLiteDatabase } from '../storage/persistence.js';
 // server-grade security.
 const DEFAULT_APP_SETTINGS = {
   company: { companyName: '', tradingName: '', regNumber: '', taxId: '', address: '', phone: '', email: '', logoDataUrl: '' },
-  defaults: { currency: 'USD', periodCount: 12, granularity: 'MONTH', startRule: 'FIRST_OF_MONTH', customStartDate: '', liquidityMode: 'OPEN_PLUS_REALISED', arapTermsDays: 30 },
+  defaults: { currency: 'USD', periodCount: 12, granularity: 'MONTH', startRule: 'FIRST_OF_MONTH', customStartDate: '', liquidityMode: 'OPEN_PLUS_REALISED', arapTermsDays: 30, ageBands: [4, 8] },
   people: { operatorName: '', approverName: '' },
   lowCash: {},
   printing: {

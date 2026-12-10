@@ -14,6 +14,12 @@
  *   Debtor invoice           Dr Trade debtors       Cr Income account     (invoice date)
  *   Creditor bill            Dr Expense account     Cr Trade creditors    (invoice date)
  *     settlements            Bank against debtors / creditors            (paid date)
+ *   Customer money on account Dr Bank           Cr Customer credits held  (receipt date)
+ *     credit used on invoice Dr Customer credits Cr Trade debtors
+ *     credit refunded        Dr Customer credits Cr Bank
+ *   Supplier advance paid    Dr Advances to suppliers  Cr Bank
+ *     advance used on bill   Dr Trade creditors  Cr Advances to suppliers
+ *     refund received        Dr Bank             Cr Advances to suppliers
  *   Asset bought for cash    Dr Fixed asset (cost)  Cr Accruals; its payment clears the accrual
  *   Asset on hire purchase   Dr Fixed asset (cost)  Cr HP liability; capital instalments clear it,
  *                            interest and fees are ordinary finance-cost entries
@@ -43,9 +49,11 @@ const SYS = {
   BANK: { id: 'sys_bank', code: '1000', name: 'Cash at bank', kind: 'ASSET', section: 'CURRENT_ASSET' },
   AR: { id: 'sys_ar', code: '1100', name: 'Trade debtors', kind: 'ASSET', section: 'CURRENT_ASSET' },
   ACCR_REC: { id: 'sys_accr_rec', code: '1150', name: 'Accrued income / (receipts in advance)', kind: 'ASSET', section: 'CURRENT_ASSET' },
+  SUPP_ADV: { id: 'sys_supp_adv', code: '1160', name: 'Advances to suppliers', kind: 'ASSET', section: 'CURRENT_ASSET' },
   DISP_CLR: { id: 'sys_disp', code: '1180', name: 'Asset disposal proceeds receivable', kind: 'ASSET', section: 'CURRENT_ASSET' },
   ACCDEP: { id: 'sys_accdep', code: '1990', name: 'Accumulated depreciation', kind: 'ASSET', section: 'FIXED_ASSET' },
   AP: { id: 'sys_ap', code: '2100', name: 'Trade creditors', kind: 'LIABILITY', section: 'CURRENT_LIABILITY' },
+  CUST_CR: { id: 'sys_cust_cr', code: '2160', name: 'Customer credits held', kind: 'LIABILITY', section: 'CURRENT_LIABILITY' },
   ACCR_PAY: { id: 'sys_accr_pay', code: '2150', name: 'Accruals / (prepayments)', kind: 'LIABILITY', section: 'CURRENT_LIABILITY' },
   HP: { id: 'sys_hp', code: '2300', name: 'Hire purchase liability', kind: 'LIABILITY', section: 'HP' },
   CAPITAL: { id: 'sys_capital', code: '3000', name: 'Capital introduced (opening bank balance)', kind: 'EQUITY', section: 'EQUITY' },
@@ -118,6 +126,7 @@ function buildJournal(dataset, scope = 'COMMITTED', untilDate = '9999-12-31') {
     const paid = actualAmount(e);
     const paidDate = e.actualDate || e.date || e.periodKey;
     const ref = [e.txRef, e.note].filter(Boolean).join(' ').slice(0, 80);
+    if (e.creditId) continue; // cash of a credit movement: posted from the movement below
     if (e.arapId) {
       // Settlement of a debtor or creditor; projected remainders are not cash yet.
       const item = (dataset.arapItems || []).find(i => i.id === e.arapId);
@@ -156,6 +165,25 @@ function buildJournal(dataset, scope = 'COMMITTED', untilDate = '9999-12-31') {
       if (credit) post(date, SYS.AR.id, credit, total, ref);
     } else if (accts.has(item.accountId)) {
       post(date, item.accountId, SYS.AP.id, total, ref);
+    }
+  }
+
+  // Customer credit and supplier advances (see the table at the top).
+  const partyKind = new Map((dataset.parties || []).map(pt => [pt.id, pt.kind]));
+  const partyName = new Map((dataset.parties || []).map(pt => [pt.id, pt.name]));
+  for (const c of dataset.partyCredits || []) {
+    const kind = partyKind.get(c.partyId);
+    if (!kind) continue;
+    const amt = Number(c.amount) || 0;
+    const ref = `${c.type === 'APPLIED' ? 'Credit used' : c.type === 'REFUND' ? 'Credit refund' : 'On account'} ${partyName.get(c.partyId) || ''}${c.reference ? ' ' + c.reference : ''}`;
+    if (kind === 'DEBTOR') {
+      if (c.type === 'RECEIPT') post(c.date, SYS.BANK.id, SYS.CUST_CR.id, amt, ref);
+      else if (c.type === 'APPLIED') post(c.date, SYS.CUST_CR.id, SYS.AR.id, amt, ref);
+      else if (c.type === 'REFUND') post(c.date, SYS.CUST_CR.id, SYS.BANK.id, amt, ref);
+    } else {
+      if (c.type === 'RECEIPT') post(c.date, SYS.SUPP_ADV.id, SYS.BANK.id, amt, ref);
+      else if (c.type === 'APPLIED') post(c.date, SYS.AP.id, SYS.SUPP_ADV.id, amt, ref);
+      else if (c.type === 'REFUND') post(c.date, SYS.BANK.id, SYS.SUPP_ADV.id, amt, ref);
     }
   }
 
@@ -288,7 +316,7 @@ function computeStatements(dataset, { from, to, scope = 'COMMITTED' } = {}) {
   // Working-capital accounts sit on whichever side their balance falls.
   const currentAssets = [];
   const currentLiabilities = [];
-  for (const k of ['BANK', 'AR', 'ACCR_REC', 'DISP_CLR', 'AP', 'ACCR_PAY']) {
+  for (const k of ['BANK', 'AR', 'ACCR_REC', 'SUPP_ADV', 'DISP_CLR', 'AP', 'CUST_CR', 'ACCR_PAY']) {
     const b = round2(bal(SYS[k].id));
     if (Math.abs(b) < 0.005) continue;
     if (k === 'BANK' && b < 0) currentLiabilities.push({ name: 'Bank overdraft', amount: -b });
@@ -380,13 +408,17 @@ function mergeDatasets(sets) {
   const entries = [];
   const arapItems = [];
   const fixedAssets = [];
+  const parties = [];
+  const partyCredits = [];
   let opening = 0;
   const openings = [];
   for (const ds of sets) {
     const pid = ds.project.id;
     const pre = id => id ? `${pid}:${id}` : id;
-    entries.push(...(ds.entries || []).map(e => ({ ...e, id: pre(e.id), arapId: pre(e.arapId), accountId: map(pid, e.accountId) })));
-    arapItems.push(...(ds.arapItems || []).map(i => ({ ...i, id: pre(i.id), accountId: map(pid, i.accountId) })));
+    entries.push(...(ds.entries || []).map(e => ({ ...e, id: pre(e.id), arapId: pre(e.arapId), creditId: pre(e.creditId), accountId: map(pid, e.accountId) })));
+    arapItems.push(...(ds.arapItems || []).map(i => ({ ...i, id: pre(i.id), partyId: pre(i.partyId), accountId: map(pid, i.accountId) })));
+    parties.push(...(ds.parties || []).map(pt => ({ ...pt, id: pre(pt.id) })));
+    partyCredits.push(...(ds.partyCredits || []).map(c => ({ ...c, id: pre(c.id), partyId: pre(c.partyId), arapId: pre(c.arapId), txId: pre(c.txId) })));
     fixedAssets.push(...(ds.fixedAssets || []).map(a => ({
       ...a, id: pre(a.id), accountId: map(pid, a.accountId), linkedTxId: pre(a.linkedTxId), disposalTxId: pre(a.disposalTxId), disposalArapId: pre(a.disposalArapId),
       financing: a.financing ? { ...a.financing, financeAccountId: map(pid, a.financing.financeAccountId), capexTxIds: (a.financing.capexTxIds || []).map(pre), costTxIds: (a.financing.costTxIds || []).map(pre) } : a.financing
@@ -398,7 +430,7 @@ function mergeDatasets(sets) {
   const anchor = openings.map(o => o.date).filter(Boolean).sort()[0] || '';
   const extra = openings.filter(o => o.date && o.date !== anchor && o.amount);
   const project = { id: 'ALL', name: 'All projects', openingBalance: round2(opening - extra.reduce((s, o) => s + o.amount, 0)), anchorDate: anchor, currency: sets[0].project.currency };
-  return { project, accounts: [...accounts.values()], entries, arapItems, fixedAssets, extraOpenings: extra };
+  return { project, accounts: [...accounts.values()], entries, arapItems, fixedAssets, parties, partyCredits, extraOpenings: extra };
 }
 
 export { STATEMENT_SCOPES, SYS, buildJournal, computeStatements, ledgerAccounts, mergeDatasets, statementsFor };

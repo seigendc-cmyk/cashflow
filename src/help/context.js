@@ -2,6 +2,7 @@
  * Which part of the app the user is looking at, as a help "context key":
  *   entry-form, capex-planner                     (open over a page)
  *   reports:<TAB>, settings:<TAB>                  (pages with tabs)
+ *   arap:PARTIES                                  (Customers & suppliers tab)
  *   dashboard, register, arap, assets, accounts, projects, data
  */
 import { store } from '../core/store.js';
@@ -18,6 +19,7 @@ function currentContextKey() {
   const page = getCurrentPage();
   if (page === 'reports') return `reports:${store.activeReportTab || 'CASH_BANK'}`;
   if (page === 'settings') return `settings:${store.settingsTab || 'COMPANY'}`;
+  if (page === 'arap' && store.arapShowParties) return 'arap:PARTIES';
   return page;
 }
 

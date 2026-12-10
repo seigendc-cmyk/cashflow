@@ -6,7 +6,7 @@ title: Debtors and creditors
 
 ## Adding an invoice or a bill
 <!-- id: arap-add | screens: arap | keywords: debtor, creditor, invoice, bill, customer, supplier, owed, accounts receivable, accounts payable -->
-**Debtors** owe you money (your invoices). **Creditors** are owed money by you (your suppliers' bills).
+{{Debtor|Debtors}} owe you money (your invoices). {{Creditor|Creditors}} are owed money by you (your suppliers' bills).
 
 1. Open **Debtors & creditors** and choose the **Debtors** or **Creditors** tab.
 2. Enter the **Customer** (or supplier), the **Invoice / reference** and the **Account**.

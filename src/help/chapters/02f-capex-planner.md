@@ -18,7 +18,7 @@ The planner checks the date you choose, then finds the **earliest safe date** fo
 
 ## Hire purchase, recording and saving a plan
 <!-- id: capex-hp | screens: capex-planner | keywords: hire purchase, deposit, interest, balloon, instalment, record, save plan -->
-For **hire purchase**, enter the deposit (an amount or a percentage), the term in months, the annual interest rate (flat or reducing balance), any balloon with the last instalment, and once-off fees.
+For {{hire purchase}}, enter the deposit (an amount or a percentage), the term in months, the annual interest rate (flat or reducing balance), any balloon with the last instalment, and once-off fees.
 
 - **Record** adds the asset and its payments: one capital payment, or the deposit and instalments. Interest and fees go to a finance cost account. Payments are Approved, or Pending approval if your role cannot approve.
 - **Save plan** keeps the plan without recording anything. Open, re-check or delete saved plans in **Reports › CAPEX plans**.

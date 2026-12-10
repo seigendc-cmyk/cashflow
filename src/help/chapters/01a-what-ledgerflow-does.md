@@ -8,7 +8,7 @@ title: What LedgerFlow does
 <!-- id: welcome | screens: dashboard | keywords: start, introduction, overview -->
 LedgerFlow shows how much cash your business has today and how much it will have in the weeks and months ahead.
 
-You record money coming in (**cash-ins**), day-to-day costs (**operating costs**) and bigger purchases such as vehicles or equipment (**capital spend**). LedgerFlow adds them up period by period, so you can see a cash shortfall coming before it happens.
+You record money coming in (**cash-ins**), day-to-day costs ({{OpEx|operating costs}}) and bigger purchases such as vehicles or equipment ({{CAPEX|capital spend}}). LedgerFlow adds them up period by period, so you can see a cash shortfall coming before it happens.
 
 It also keeps:
 

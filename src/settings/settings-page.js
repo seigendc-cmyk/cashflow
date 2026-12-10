@@ -3,6 +3,7 @@
  */
 
 import { store } from '../core/store.js';
+import { currentAgeBands, parseAgeBands } from '../core/age-bands.js';
 import { renderApp } from '../dashboard/grid.js';
 import { renderPrintingTab } from '../printing/print-profiles.js';
 import { applyCompanyBranding } from './branding.js';
@@ -153,6 +154,7 @@ function renderDefaultsTab() {
           <div><label for="defLiquidity" class="${labelCls}">OpEx funding pool</label><select id="defLiquidity" class="${inputCls}">
             ${opt('OPEN_PLUS_REALISED', 'Opening + Realised Cash-Ins', d.liquidityMode)}${opt('BROUGHT_FORWARD_ONLY', 'Brought Forward Only', d.liquidityMode)}</select></div>
           <div><label for="defTerms" class="${labelCls}">Debtor/Creditor payment terms (days)</label><input id="defTerms" type="number" min="0" max="365" step="1" value="${Number(d.arapTermsDays) || 0}" class="${inputCls} font-mono" /></div>
+          <div class="sm:col-span-2"><label for="defAgeBands" class="${labelCls}">Age bands for debtors and creditors (days past due, comma-separated)</label><input id="defAgeBands" type="text" inputmode="numeric" value="${escapeHTML(currentAgeBands().join(', '))}" placeholder="4, 8" class="${inputCls} font-mono" data-help="age-bands-field" /></div>
         </div>
         <p class="text-[11px] text-slate-500">Used when creating a new project, and to pre-fill due dates on new debtor/creditor invoices (today + terms).</p>
       </section>
@@ -182,10 +184,13 @@ async function saveDefaultsSettings(event) {
   event.preventDefault();
   const v = id => document.getElementById(id).value;
   if (v('defStartRule') === 'CUSTOM' && !v('defCustomStart')) { showNotice('Pick the fixed start date, or choose another start rule.', 'error'); return; }
+  const bands = parseAgeBands(v('defAgeBands'));
+  if (!bands.ok) { showNotice('Age bands: ' + bands.error, 'error'); return; }
   Object.assign(store.appSettings.defaults, {
     currency: v('defCurrency'), granularity: v('defGranularity'), periodCount: Number(v('defPeriods')) || 12,
     startRule: v('defStartRule'), customStartDate: v('defCustomStart'), liquidityMode: v('defLiquidity'),
-    arapTermsDays: Math.max(0, Math.min(365, parseInt(v('defTerms'), 10) || 0))
+    arapTermsDays: Math.max(0, Math.min(365, parseInt(v('defTerms'), 10) || 0)),
+    ageBands: bands.ends
   });
   store.appSettings.people = { operatorName: v('defOperator').trim(), approverName: v('defApprover').trim() };
   store.appSettings.lowCash = { ...(store.appSettings.lowCash || {}), [store.state.activeProjectId]: round2(Math.max(0, parseFloat(v('defLowCash')) || 0)) };

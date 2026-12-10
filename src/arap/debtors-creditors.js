@@ -13,6 +13,9 @@ import { logAudit, normalizeEntry, todayISO } from '../transactions/lifecycle.js
 import { escapeHTML, formatCurrency } from '../core/format.js';
 import { showPage } from '../ui/router.js';
 import { confirmDialog } from '../ui/dialogs.js';
+import { autoApplyCredit, onInvoiceDeleted, onInvoiceSaved } from './credit-engine.js';
+import { findPartyByName, renderPartiesList } from './parties.js';
+import { showNotice } from '../transactions/lifecycle.js';
 
 // =========================================================================
 // DEBTORS (ACCOUNTS RECEIVABLE) & CREDITORS (ACCOUNTS PAYABLE) ENGINE
@@ -58,7 +61,7 @@ function syncARAPProjectedEntries(baseEntries, arapItemsList) {
 function openARAPModal(tab = 'DEBTOR') {
   store.activeARAPTab = tab === 'CREDITOR' ? 'CREDITOR' : 'DEBTOR';
   closeARAPSettlePanel();
-  switchARAPTab(store.activeARAPTab);
+  switchARAPTab(tab === 'PARTIES' ? 'PARTIES' : store.activeARAPTab);
   showPage('arap');
 }
 
@@ -67,12 +70,22 @@ function closeARAPModal() {
 }
 
 function switchARAPTab(tab) {
-  store.activeARAPTab = tab === 'CREDITOR' ? 'CREDITOR' : 'DEBTOR';
+  store.arapShowParties = tab === 'PARTIES';
+  if (!store.arapShowParties) store.activeARAPTab = tab === 'CREDITOR' ? 'CREDITOR' : 'DEBTOR';
   const dBtn = document.getElementById('arap-tab-DEBTOR');
   const cBtn = document.getElementById('arap-tab-CREDITOR');
+  const pBtn = document.getElementById('arap-tab-PARTIES');
 
-  dBtn.setAttribute('aria-selected', String(store.activeARAPTab === 'DEBTOR'));
-  cBtn.setAttribute('aria-selected', String(store.activeARAPTab === 'CREDITOR'));
+  dBtn.setAttribute('aria-selected', String(!store.arapShowParties && store.activeARAPTab === 'DEBTOR'));
+  cBtn.setAttribute('aria-selected', String(!store.arapShowParties && store.activeARAPTab === 'CREDITOR'));
+  if (pBtn) pBtn.setAttribute('aria-selected', String(store.arapShowParties));
+  for (const id of ['arapInvoiceForm', 'arapItemsCard']) document.getElementById(id)?.classList.toggle('hidden', store.arapShowParties);
+  document.getElementById('partiesPanel')?.classList.toggle('hidden', !store.arapShowParties);
+  if (store.arapShowParties) {
+    closeARAPSettlePanel();
+    renderPartiesList();
+    return;
+  }
 
   resetARAPForm();
   renderARAPLedger();
@@ -137,9 +150,9 @@ function resetARAPForm() {
   submitBtn.disabled = false;
 }
 
-function buildCandidateARAPFromForm() {
+function readARAPForm() {
   const editId = document.getElementById('arapEditId').value.trim();
-  const partyName = document.getElementById('arapPartyName').value.trim();
+  const partyName = document.getElementById('arapPartyName').value.trim().replace(/\s+/g, ' ');
   const reference = document.getElementById('arapReference').value.trim();
   const accountId = document.getElementById('arapAccountSelect').value;
   const totalAmount = Math.round((parseFloat(document.getElementById('arapTotalAmount').value) || 0) * 100) / 100;
@@ -148,34 +161,46 @@ function buildCandidateARAPFromForm() {
   const invoiceDate = document.getElementById('arapInvoiceDate').value || todayISO();
   const autoProject = document.getElementById('arapAutoProjectCheck').checked;
   const notes = document.getElementById('arapNotes').value.trim();
-
   if (!partyName || !accountId || totalAmount <= 0 || !expectedDate) return null;
-
   const existing = editId ? store.state.arapItems.find(i => i.id === editId) : null;
-  const settledAmount = existing ? Math.min(totalAmount, Number(existing.settledAmount) || 0) : 0;
-
-  const updatedItem = {
-    id: editId || `arap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    projectId: store.state.activeProjectId,
-    kind: store.activeARAPTab,
-    partyName,
-    reference,
-    accountId,
-    totalAmount,
-    settledAmount,
-    dueDate: dueDate || expectedDate,
-    expectedDate,
-    invoiceDate,
-    autoProject,
-    notes,
-    createdAt: existing?.createdAt || new Date().toISOString()
+  return {
+    existing,
+    item: {
+      id: editId || `arap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      projectId: store.state.activeProjectId,
+      kind: existing ? existing.kind : store.activeARAPTab,
+      partyName, reference, accountId, totalAmount,
+      settledAmount: existing ? Number(existing.settledAmount) || 0 : 0,
+      dueDate: dueDate || expectedDate, expectedDate, invoiceDate, autoProject, notes,
+      createdAt: existing?.createdAt || new Date().toISOString()
+    }
   };
+}
 
-  const nextList = editId
-    ? store.state.arapItems.map(i => (i.id === editId ? updatedItem : i))
-    : [...store.state.arapItems, updatedItem];
+/**
+ * The invoice from the form run through the credit engine, without saving.
+ * party: the list entry (a new one is only a draft until saved).
+ * Returns { data, item, party, isNewParty } or { error }.
+ */
+function buildInvoiceSaveResult() {
+  const form = readARAPForm();
+  if (!form) return null;
+  const { item, existing } = form;
+  let party = findPartyByName(item.kind, item.partyName);
+  const isNewParty = !party;
+  if (!party) party = { id: `pty_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`, projectId: store.state.activeProjectId, kind: item.kind, name: item.partyName, phone: '', email: '', address: '', notes: '', createdAt: new Date().toISOString() };
+  const saved = { ...item, partyId: party.id, partyName: party.name };
+  const data = { parties: isNewParty ? [...(store.state.parties || []), party] : (store.state.parties || []), arapItems: store.state.arapItems, partyCredits: store.state.partyCredits || [], entries: store.state.entries };
+  try {
+    return { data: onInvoiceSaved(data, saved, existing), item: saved, party, isNewParty };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
 
-  return nextList;
+function buildCandidateARAPFromForm() {
+  const res = buildInvoiceSaveResult();
+  return res && !res.error ? res.data.arapItems : null;
 }
 
 function runARAPPreFlightCheck() {
@@ -206,11 +231,12 @@ function runARAPPreFlightCheck() {
 
 async function handleARAPSubmit(event) {
   event.preventDefault();
-  const nextList = buildCandidateARAPFromForm();
-  if (!nextList) return;
+  const res = buildInvoiceSaveResult();
+  if (!res) return;
+  if (res.error) { showNotice(res.error, 'error'); return; }
 
-  const candidateEntries = syncARAPProjectedEntries(store.state.entries, nextList);
-  if (store.activeARAPTab === 'CREDITOR') {
+  const candidateEntries = syncARAPProjectedEntries(res.data.entries, res.data.arapItems);
+  if (res.item.kind === 'CREDITOR') {
     const sim = calculateProjection(candidateEntries, store.state.initialOpeningBalance, store.state.liquidityMode);
     if (sim.firstViolation) {
       runARAPPreFlightCheck();
@@ -219,8 +245,10 @@ async function handleARAPSubmit(event) {
   }
 
   dismissOverdraftBanner();
-  store.state.arapItems = nextList;
-  store.state.entries = candidateEntries;
+  if (res.isNewParty) store.state.parties = res.data.parties;
+  store.state.arapItems = res.data.arapItems;
+  store.state.partyCredits = res.data.partyCredits;
+  store.state.entries = candidateEntries.map(normalizeEntry);
   await saveState();
   resetARAPForm();
   renderARAPLedger();
@@ -251,8 +279,10 @@ async function deleteARAPItem(id) {
   const item = store.state.arapItems.find(i => i.id === id);
   const ok = await confirmDialog({ title: 'Delete this item?', message: `${item ? item.partyName : 'The item'} and any payments recorded against it will be deleted.`, confirmText: 'Delete', danger: true });
   if (!ok) return;
-  store.state.arapItems = store.state.arapItems.filter(i => i.id !== id);
-  store.state.entries = store.state.entries.filter(e => e.arapId !== id);
+  const next = onInvoiceDeleted({ parties: store.state.parties || [], arapItems: store.state.arapItems, partyCredits: store.state.partyCredits || [], entries: store.state.entries }, id);
+  store.state.arapItems = next.arapItems;
+  store.state.partyCredits = next.partyCredits;
+  store.state.entries = syncARAPProjectedEntries(next.entries, next.arapItems);
   await saveState();
   renderARAPLedger();
   renderApp();
@@ -293,6 +323,7 @@ function buildSimulatedSettlementState() {
   const remaining = Math.max(0, Math.round(((Number(item.totalAmount) || 0) - (Number(item.settledAmount) || 0)) * 100) / 100);
   let nextArapItems;
   let nextBaseEntries = [...store.state.entries];
+  let nextPartyCredits = [...(store.state.partyCredits || [])];
 
   if (mode === 'PROJECT_SCHEDULE') {
     nextArapItems = store.state.arapItems.map(i =>
@@ -300,6 +331,7 @@ function buildSimulatedSettlementState() {
     );
   } else {
     const applied = Math.min(remaining, amount);
+    const excess = Math.round((amount - applied) * 100) / 100;
     const newSettled = Math.round(((Number(item.settledAmount) || 0) + applied) * 100) / 100;
     nextArapItems = store.state.arapItems.map(i =>
       i.id === id ? { ...i, settledAmount: newSettled } : i
@@ -308,33 +340,73 @@ function buildSimulatedSettlementState() {
     const periods = generatePeriods();
     const matchedIdx = periods.findIndex(p => dateStr >= p.startStr && dateStr <= p.endStr);
     const label = item.kind === 'DEBTOR' ? 'Debtor Settled' : 'Creditor Paid';
-    nextBaseEntries.push({
-      id: `tx_arap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      projectId: store.state.activeProjectId,
-      accountId: item.accountId,
-      periodIndex: matchedIdx !== -1 ? matchedIdx : 0,
-      periodKey: dateStr,
-      date: dateStr,
-      amount: applied,
-      note: `[${label}] ${item.partyName}${item.reference ? ' (' + item.reference + ')' : ''}`,
-      rating: item.kind === 'CREDITOR' ? 4 : 3,
-      isRecurring: 0,
-      arapId: item.id,
-      status: 'SETTLED',
-      settledAmount: applied,
-      actualDate: dateStr,
-      updatedAt: new Date().toISOString()
-    });
+    const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    if (applied > 0.005) {
+      nextBaseEntries.push({
+        id: `tx_arap_${stamp}`,
+        projectId: store.state.activeProjectId,
+        accountId: item.accountId,
+        periodIndex: matchedIdx !== -1 ? matchedIdx : 0,
+        periodKey: dateStr,
+        date: dateStr,
+        amount: applied,
+        note: `[${label}] ${item.partyName}${item.reference ? ' (' + item.reference + ')' : ''}`,
+        rating: item.kind === 'CREDITOR' ? 4 : 3,
+        isRecurring: 0,
+        arapId: item.id,
+        status: 'SETTLED',
+        settledAmount: applied,
+        actualDate: dateStr,
+        updatedAt: new Date().toISOString()
+      });
+    }
+    if (excess > 0.005 && item.partyId) {
+      // The extra is held as credit on the party's account, with its own cash entry.
+      const creditId = `cr_${stamp}`;
+      const txId = `tx_cr_${stamp}`;
+      nextPartyCredits.push({
+        id: creditId, projectId: store.state.activeProjectId, partyId: item.partyId, type: 'RECEIPT',
+        date: dateStr, amount: excess, arapId: '', txId, reference: item.reference || '',
+        notes: `Paid more than ${item.reference || 'the invoice'}`, createdAt: new Date().toISOString()
+      });
+      nextBaseEntries.push({
+        id: txId,
+        projectId: store.state.activeProjectId,
+        accountId: item.accountId,
+        periodIndex: matchedIdx !== -1 ? matchedIdx : 0,
+        periodKey: dateStr,
+        date: dateStr,
+        amount: excess,
+        note: `[${item.kind === 'DEBTOR' ? 'Credit on account' : 'Advance to supplier'}] ${item.partyName}${item.reference ? ' (' + item.reference + ')' : ''}`,
+        rating: item.kind === 'CREDITOR' ? 4 : 3,
+        isRecurring: 0,
+        creditId,
+        status: 'SETTLED',
+        settledAmount: excess,
+        actualDate: dateStr,
+        updatedAt: new Date().toISOString()
+      });
+      const after = autoApplyCredit({ parties: store.state.parties || [], arapItems: nextArapItems, partyCredits: nextPartyCredits, entries: nextBaseEntries }, item.partyId);
+      nextArapItems = after.arapItems;
+      nextPartyCredits = after.partyCredits;
+    }
   }
 
   const finalEntries = syncARAPProjectedEntries(nextBaseEntries, nextArapItems);
-  return { item, nextArapItems, finalEntries };
+  const excess = mode === 'PROJECT_SCHEDULE' ? 0 : Math.max(0, Math.round((amount - remaining) * 100) / 100);
+  return { item, nextArapItems, nextPartyCredits, finalEntries, excess };
 }
 
 function runSettlePreFlightCheck() {
   const box = document.getElementById('settlePreflightBox');
   const btn = document.getElementById('settleSubmitBtn');
   const simData = buildSimulatedSettlementState();
+  const note = document.getElementById('settleExcessNote');
+  if (note) {
+    const show = simData && simData.excess > 0.005;
+    note.classList.toggle('hidden', !show);
+    note.textContent = show ? `${formatCurrency(simData.excess)} more than owed. It will be held as credit on ${simData.item.partyName}'s account.` : '';
+  }
 
   if (!simData || simData.item.kind !== 'CREDITOR') {
     box.classList.add('hidden');
@@ -372,7 +444,9 @@ async function handleARAPSettleSubmit(event) {
   dismissOverdraftBanner();
   const previousIds = new Set(store.state.entries.map(e => e.id));
   store.state.arapItems = simData.nextArapItems;
+  store.state.partyCredits = simData.nextPartyCredits;
   store.state.entries = simData.finalEntries.map(normalizeEntry);
+  if (simData.excess > 0.005) logAudit(null, 'CREDIT_RECEIPT', '', '', simData.excess, `${simData.item.partyName}: ${simData.excess.toFixed(2)} paid over ${simData.item.reference || 'the invoice'} held as credit on account`);
   store.state.entries
     .filter(e => !previousIds.has(e.id) && String(e.id).startsWith('tx_arap_'))
     .forEach(e => logAudit(e, 'SETTLE', 'DUE', 'SETTLED', e.settledAmount, `${simData.item.kind === 'DEBTOR' ? 'Debtor' : 'Creditor'} ${simData.item.partyName} settled via Debtors & Creditors`));
@@ -420,7 +494,7 @@ function renderARAPLedger() {
     return `
       <tr class="hover:bg-slate-50/80">
         <td class="px-3.5 py-2.5">
-          <div class="font-bold text-slate-900">${escapeHTML(item.partyName)}</div>
+          ${item.partyId ? `<button type="button" class="font-bold text-slate-900 hover:underline text-left" onclick="openLedgerCard('${item.partyId}')" title="Open the ledger card">${escapeHTML(item.partyName)}</button>` : `<div class="font-bold text-slate-900">${escapeHTML(item.partyName)}</div>`}
           <div class="text-[11px] font-mono text-slate-500">${escapeHTML(item.reference || 'No Ref')}${item.notes ? ' • ' + escapeHTML(item.notes) : ''}</div>
         </td>
         <td class="px-3.5 py-2.5 text-slate-700">

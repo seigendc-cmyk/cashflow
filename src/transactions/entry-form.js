@@ -15,6 +15,9 @@ import { closeDialog, onDialogDismiss, openDialog } from '../ui/dialogs.js';
 // =========================================================================
 function getSavedPartyNames(kindFilter = null) {
   const names = new Set();
+  (store.state.parties || []).forEach(p => {
+    if (!kindFilter || p.kind === kindFilter) names.add(p.name);
+  });
   store.state.arapItems.forEach(item => {
     if (!kindFilter || item.kind === kindFilter) {
       const clean = (item.partyName || '').trim();

@@ -44,7 +44,8 @@ let ctx;
   await p.evaluate(() => { navigate('dashboard'); openTransactionModal('IN'); });
   check(await p.evaluate(() => currentContextKey()) === 'entry-form', 'with the entry form open the context is "entry-form"');
   await p.evaluate(() => closeDialog('transactionModal'));
-  check(await p.evaluate(() => { const b = getBook(); return pageForContext(b, 'reports:NOPE').id === b.pages[0].id && window.__lfHelpParsed === true; }), 'an unknown screen falls back to the first page of the book');
+  check(await p.evaluate(() => { const b = getBook(); return pageForContext(b, 'nowhere:NOPE').id === b.pages[0].id && window.__lfHelpParsed === true; }), 'an unknown screen falls back to the first page of the book');
+  check(await p.evaluate(() => pageForContext(getBook(), 'reports:NOPE').id === 'reports-overview'), 'an unknown tab falls back to the page for its screen');
 
   // ---- Task 5: panel, F1, Help button, links, Take me there ----
   const panelState = () => p.evaluate(() => {
@@ -202,6 +203,121 @@ let ctx;
   check(/break-before:\s*page/.test(printed.out.book), 'each chapter starts on a new printed page');
   check(printed.blocked, 'a blocked print window says so');
   check(await p.evaluate(() => !!document.getElementById('helpPrintChapter') && !!document.getElementById('helpPrintBook')), 'the book has Print this chapter and Print the whole book');
+
+  // ---- Task 9: Show me spotlight ----
+  await p.evaluate(() => navigate('data')); await p.waitForTimeout(150);
+  const shown = await p.evaluate(async () => {
+    const ok = await showMe('dashboard-show-switch', 'This switch chooses what counts.');
+    const spot = document.getElementById('helpSpotlight');
+    const hole = document.getElementById('helpSpotlightHole')?.getBoundingClientRect();
+    const t = document.querySelector('[data-help="dashboard-show-switch"]').getBoundingClientRect();
+    return { ok, page: getCurrentPage(), visible: !!spot && !spot.classList.contains('hidden'),
+      near: !!hole && ['left', 'top', 'right', 'bottom'].every(k => Math.abs(hole[k] - t[k]) <= 8),
+      note: document.getElementById('helpSpotlightNote')?.textContent || '', live: document.getElementById('helpLive')?.textContent || '' };
+  });
+  check(shown.ok && shown.page === 'dashboard' && shown.visible, `Show me goes to the dashboard and lights up the switch (${JSON.stringify({ ok: shown.ok, page: shown.page })})`);
+  check(shown.near, 'the spotlight hole sits around the switch (within 8 px)');
+  check(shown.note.includes('This switch chooses') && shown.live.includes('This switch chooses'), 'the note is shown and read out to screen readers');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  check(await p.evaluate(() => document.getElementById('helpSpotlight')?.classList.contains('hidden') !== false), 'Escape ends the spotlight');
+  const unknown = await p.evaluate(async () => ({ ok: await showMe('no-such-thing', 'x'), spot: !document.getElementById('helpSpotlight')?.classList.contains('hidden') }));
+  check(unknown.ok === false && !unknown.spot, 'Show me with an unknown target returns false and draws nothing');
+
+  // From a page in the panel: the Show me button lights the target and gets focus back
+  await p.evaluate(() => { navigate('data'); openHelp('welcome'); document.getElementById('helpPageBody').insertAdjacentHTML('beforeend', '<button type="button" class="help-show" data-help-show="new-entry-button" data-help-note="Start here." id="tShow">Show me</button>'); });
+  await p.click('#tShow'); await p.waitForTimeout(400);
+  check(await p.evaluate(() => !document.getElementById('helpSpotlight').classList.contains('hidden') && document.getElementById('helpSpotlightNote').textContent.includes('Start here.')), 'a Show me button in a help page lights up its target');
+  await p.mouse.click(5, 5); await p.waitForTimeout(150);
+  check(await p.evaluate(() => document.getElementById('helpSpotlight').classList.contains('hidden') && document.activeElement?.id === 'tShow'), 'a click ends the spotlight and focus returns to the Show me button');
+  await p.evaluate(() => closeHelp());
+
+  // On a tablet the note stays on screen
+  {
+    const tab = await chromium.launch();
+    const tctx = await tab.newContext({ ...require('playwright').devices['Galaxy Tab S4'], serviceWorkers: 'block' });
+    await tctx.route('**/*', r => {
+      const u = r.request().url();
+      if (u.includes('sql-wasm.js')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.js'), contentType: 'application/javascript' });
+      if (u.endsWith('sql-wasm.wasm')) return r.fulfill({ body: fs.readFileSync(NM + '/sql.js/dist/sql-wasm.wasm'), contentType: 'application/wasm' });
+      if (u.startsWith('http://localhost')) return r.fulfill({ body: fs.readFileSync(APP), contentType: 'text/html' });
+      return r.fulfill({ status: 404, body: '' });
+    });
+    const tp = await tctx.newPage();
+    tp.on('pageerror', e => errs.push('TABLET PAGEERROR: ' + e.message));
+    await tp.goto(URL); await tp.waitForFunction(() => window.__lfBooted === true, null, { timeout: 20000 });
+    const fits = [];
+    for (const target of ['new-entry-button', 'dashboard-basis-switch', 'report-tabs']) {
+      fits.push(await tp.evaluate(async t => {
+        const ok = await showMe(t, 'A longer note that explains what this part of the screen does, so the box has some height.');
+        const r = document.getElementById('helpSpotlightNote').getBoundingClientRect();
+        const res = { t, ok, inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+        endShowMe();
+        return res;
+      }, target));
+    }
+    check(fits.every(f => f.ok && f.inside), `on a tablet the note box stays on screen (${JSON.stringify(fits)})`);
+    // With help open beside the form, the data page and the planner, nothing is cut off
+    const { fitsScreen } = require('./helpers/fit.cjs');
+    const TW = require('playwright').devices['Galaxy Tab S4'].viewport.width;
+    const tabBad = [];
+    for (const [name, js] of [['dashboard with help', "navigate('dashboard'); openHelp()"], ['entry form with help', "closeHelp(); openTransactionModal('OUT'); openHelp()"],
+      ['data page', "closeHelp(); closeDialog('transactionModal'); openBackupModal()"], ['CAPEX planner', "navigate('dashboard'); openCapexPlanner()"]]) {
+      await tp.evaluate(js); await tp.waitForTimeout(250);
+      const r = await fitsScreen(tp, TW);
+      if (r.wide > 0 || r.cut.length) tabBad.push(`${name}: ${r.wide > 0 ? r.wide + 'px too wide ' : ''}${r.cut.join(', ')}`);
+    }
+    check(!tabBad.length, 'on a tablet, help and the (?) buttons fit the screen' + (tabBad.length ? ' — ' + tabBad.join(' | ') : ''));
+    await tab.close();
+  }
+
+  // ---- Task 11: (?) buttons ----
+  const qs = await p.evaluate(async () => {
+    const found = [];
+    const grab = where => document.querySelectorAll('.help-q').forEach(b => { if (b.getClientRects().length && !b.closest('.hidden')) found.push({ where, page: b.dataset.helpPage, label: b.getAttribute('aria-label') || '' }); });
+    navigate('dashboard'); grab('dashboard');
+    openTransactionModal('OUT'); grab('entry form'); closeDialog('transactionModal');
+    openBackupModal(); grab('data');
+    navigate('dashboard'); openCapexPlanner(); await new Promise(r => setTimeout(r, 150)); grab('capex planner');
+    if (typeof closeCapexPlanner === 'function') closeCapexPlanner();
+    navigate('dashboard');
+    const book = getBook();
+    return { found, bad: found.filter(f => !book.byId.has(f.page) || !/^Help: \S/.test(f.label)) };
+  });
+  const wheres = [...new Set(qs.found.map(f => f.where))];
+  check(['dashboard', 'entry form', 'data', 'capex planner'].every(w => wheres.includes(w)) && qs.found.length >= 6, `(?) buttons sit by the tricky controls (${qs.found.length}: ${wheres.join(', ')})`);
+  check(!qs.bad.length, 'every (?) button opens a real help page and says what it is about' + (qs.bad.length ? ': ' + JSON.stringify(qs.bad) : ''));
+  await p.click('[data-view-filter="dashboard"] .help-q[data-help-page="dashboard-views"]'); await p.waitForTimeout(200);
+  check(await p.evaluate(() => isHelpOpen() && document.getElementById('helpPageTitle').textContent === getBook().byId.get('dashboard-views').title), 'the (?) by the Show switch opens help at "What the views mean"');
+  await p.evaluate(() => closeHelp());
+
+  // ---- Task 10: glossary words ----
+  await p.evaluate(() => { openHelp('welcome'); document.getElementById('helpPageBody').insertAdjacentHTML('beforeend', '<p>See <span class="help-term" data-term="Trial balance" tabindex="0" id="tTerm">trial balance</span>.</p>'); });
+  await p.waitForTimeout(100); // openHelp moves focus to the page title on the next frame
+  await p.focus('#tTerm'); await p.waitForTimeout(100);
+  const tip = await p.evaluate(() => { const t = document.getElementById('tTerm'); const tipEl = document.getElementById(t.getAttribute('aria-describedby') || 'none');
+    return { shown: !!tipEl && !tipEl.classList.contains('hidden') && tipEl.getAttribute('role') === 'tooltip', text: tipEl?.textContent || '' }; });
+  check(tip.shown && /debits equal/.test(tip.text), `focusing a glossary word shows its meaning (${tip.text.slice(0, 60)})`);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(80);
+  check(await p.evaluate(() => document.getElementById('helpTermTip').classList.contains('hidden') && !document.getElementById('helpPanel').classList.contains('hidden')), 'Escape hides the meaning and leaves help open');
+  await p.click('#tTerm'); await p.waitForTimeout(200);
+  check(await p.evaluate(() => document.getElementById('helpPageTitle').textContent === 'Glossary: H to W' && !!document.querySelector('#helpPageBody #term-trial-balance')), 'clicking a glossary word opens the glossary at that word');
+  await p.evaluate(() => closeHelp());
+
+  // ---- Final review fixes ----
+  // Take me there to the screen you are already on does not reset it (a half-typed entry is kept)
+  await p.evaluate(() => openTransactionModal('OUT')); await p.waitForTimeout(150);
+  await p.fill('#txNote', 'Half typed'); await p.fill('#txAmount', '12.5');
+  await p.evaluate(() => goToHelpRoute('entry-form:OUT')); await p.waitForTimeout(100);
+  check(await p.evaluate(() => document.getElementById('txNote').value === 'Half typed' && document.getElementById('txAmount').value === '12.5'), 'Take me there to the open entry form keeps what was typed');
+  await p.evaluate(() => closeDialog('transactionModal'));
+  // F1 over dialogs that sit higher than the entry form still shows help on top
+  for (const [name, open, close] of [['the keyboard shortcuts list', () => openShortcutsDialog(), () => closeDialog('shortcutsDialog')], ['the help book', () => openHelpBook(), () => closeHelpBook()]]) {
+    await p.evaluate(open); await p.waitForTimeout(200);
+    await p.keyboard.press('F1'); await p.waitForTimeout(250);
+    const onTop = await p.evaluate(() => { const r = document.getElementById('helpPanel').getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + 60); return isHelpOpen() && !!el && !!el.closest('#helpPanel') && !!document.activeElement.closest('#helpPanel'); });
+    check(onTop, `F1 over ${name} shows help on top of it, with focus in help`);
+    await p.evaluate(() => closeHelp()); await p.evaluate(close); await p.waitForTimeout(100);
+  }
 
   check(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await ctx.close();

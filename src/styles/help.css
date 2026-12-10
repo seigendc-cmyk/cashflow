@@ -2,8 +2,9 @@
    Help Book: side panel, page text, book reader
    ========================================================================== */
 @layer components {
-  /* Beside the page on wide screens; a side sheet over it on tablets */
-  .help-panel { @apply fixed inset-0 z-[55] flex flex-col bg-white border-l border-zinc-200 shadow-pop; }
+  /* Beside the page on wide screens; a side sheet over it on tablets.
+   Above every dialog (highest is 70) so F1 works over any of them. */
+  .help-panel { @apply fixed inset-0 z-[75] flex flex-col bg-white border-l border-zinc-200 shadow-pop; }
   @media (min-width: 640px) {
     .help-panel { left: auto; width: 400px; }
   }
@@ -37,12 +38,31 @@
 
 @layer components {
   .help-book { height: 92vh; }
-  .help-book-main { @apply flex-1 min-h-0 flex flex-col md:flex-row; }
-  .help-book-toc { @apply shrink-0 max-h-40 md:max-h-none md:w-64 overflow-y-auto border-b md:border-b-0 md:border-r border-zinc-200 px-3 py-3 text-sm2; }
+  .help-book-main { @apply flex-1 min-h-0 flex flex-col sm:flex-row; }
+  .help-book-toc { @apply shrink-0 max-h-40 sm:max-h-none sm:w-56 md:w-64 overflow-y-auto border-b sm:border-b-0 sm:border-r border-zinc-200 px-3 py-3 text-sm2; }
   .help-book-page { @apply flex-1 min-w-0 overflow-y-auto px-5 sm:px-8 py-5 focus:outline-none; }
   .help-toc-group { @apply mt-3 first:mt-0; }
   .help-toc-part { @apply px-2 text-2xs font-semibold uppercase tracking-wider text-zinc-500; }
   .help-toc-chapter { @apply mt-2 px-2 text-xs font-medium text-zinc-800; }
   .help-toc-page { @apply block w-full text-left rounded-md px-2 py-1 pl-4 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900; }
   .help-toc-page[aria-current="page"] { @apply bg-zinc-100 text-zinc-900 font-medium; }
+}
+
+/* Show me: everything dimmed except one control, with a note beside it */
+@layer components {
+  .help-spotlight { @apply fixed inset-0 z-[80] cursor-pointer; }
+  .help-spotlight-hole { @apply absolute rounded-lg pointer-events-none; outline: 2px solid #fbbf24; outline-offset: 0; box-shadow: 0 0 0 9999px rgb(9 9 11 / 0.45); transition: all 150ms ease-out; }
+  .help-spotlight-note { @apply absolute rounded-lg bg-white px-3 py-2 text-sm2 text-zinc-800 shadow-pop border border-zinc-200; }
+}
+
+/* Glossary words */
+@layer components {
+  .help-term:focus-visible { @apply outline-none ring-2 ring-blue-400 rounded-sm; }
+  .help-term-tip { @apply fixed z-[85] rounded-lg bg-zinc-900 px-3 py-2 text-xs leading-relaxed text-white shadow-pop pointer-events-none; }
+  .help-term-flash { @apply bg-amber-100 rounded-md transition-colors; }
+}
+
+/* (?) buttons beside tricky controls */
+@layer components {
+  .help-q { @apply inline-flex shrink-0 items-center justify-center w-5 h-5 rounded-full border border-zinc-300 bg-white text-2xs font-semibold leading-none text-zinc-500 hover:text-zinc-900 hover:border-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400; }
 }

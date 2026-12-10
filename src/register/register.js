@@ -148,6 +148,9 @@ function renderTxRegister() {
     if (e.arapId) {
       actionsHtml = `<button type="button" onclick="closeTxRegisterModal(); openARAPModal('${acc?.type === 'IN' ? 'DEBTOR' : 'CREDITOR'}')"
         class="btn btn-secondary btn-xs" title="Debtor/Creditor items are settled in the Debtors &amp; Creditors ledger">Debtors &amp; Creditors →</button>`;
+    } else if (e.creditId) {
+      actionsHtml = `<button type="button" onclick="closeTxRegisterModal(); openARAPModal('DEBTOR'); switchARAPTab('PARTIES')"
+        class="btn btn-secondary btn-xs" title="Money on account is changed or deleted on the customer's or supplier's ledger card">Customers &amp; suppliers →</button>`;
     } else {
       const transitions = TX_TRANSITIONS[e.status] || [];
       const permitted = transitions.filter(([to]) => can(permForTransition(e, to)));
@@ -341,7 +344,7 @@ async function applyStatusChange(entryId, toStatus, reason) {
   const before = store.state.entries.find(e => e.id === entryId);
   if (!before || !TX_STATUS_META[toStatus]) return;
   const allowed = (TX_TRANSITIONS[before.status] || []).some(([to]) => to === toStatus);
-  if (!allowed || before.arapId) {
+  if (!allowed || before.arapId || before.creditId) {
     showNotice(`Can't move ${TX_STATUS_META[before.status].label} to ${TX_STATUS_META[toStatus].label}.`, 'error');
     return;
   }

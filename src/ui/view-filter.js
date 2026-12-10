@@ -41,16 +41,18 @@ function barHTML(slot) {
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-2xs font-medium uppercase tracking-wider text-zinc-500">Show</span>
-        <div class="segmented" role="group" aria-label="Transactions to include">
+        <div class="segmented" role="group" aria-label="Transactions to include" data-help="${slot}-show-switch">
           ${MODES.map(m => seg(m, VIEW_LABELS[m], v.mode === m, `setViewMode('${m}')`, MODE_HINTS[m])).join('')}
         </div>
+        <button type="button" class="help-q" data-help-page="dashboard-views" aria-label="Help: what the Show choices mean" title="Help: what the Show choices mean">?</button>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-2xs font-medium uppercase tracking-wider text-zinc-500">Basis</span>
-        <div class="segmented" role="group" aria-label="Accounting basis">
+        <div class="segmented" role="group" aria-label="Accounting basis" data-help="${slot}-basis-switch">
           ${seg('CASH', 'Cash', v.basis === 'CASH', "setViewBasis('CASH')", 'Count money when it is paid or received')}
           ${seg('ACCRUAL', 'Accrual', v.basis === 'ACCRUAL', "setViewBasis('ACCRUAL')", 'Count income and costs when they are incurred or invoiced')}
         </div>
+        <button type="button" class="help-q" data-help-page="dashboard-views" aria-label="Help: cash or accrual basis" title="Help: cash or accrual basis">?</button>
       </div>
       ${custom}
       ${note}

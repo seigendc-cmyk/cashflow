@@ -218,7 +218,7 @@
             <span class="hidden sm:inline">Help</span>
           </button>
           <div class="relative" id="newEntryMenuWrap">
-            <button type="button" id="newEntryBtn" onclick="toggleNewEntryMenu(event)" class="btn btn-primary" aria-haspopup="menu" aria-expanded="false" aria-controls="newEntryMenu">
+            <button type="button" id="newEntryBtn" data-help="new-entry-button" onclick="toggleNewEntryMenu(event)" class="btn btn-primary" aria-haspopup="menu" aria-expanded="false" aria-controls="newEntryMenu">
               <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
               <span class="hidden sm:inline">New entry</span>
             </button>
@@ -406,6 +406,10 @@
             <h1 id="pageArapTitle" class="page-title" tabindex="-1">Debtors &amp; creditors</h1>
             <p class="page-desc">Track open invoices and bills, and project expected receipts and payments into the cashflow.</p>
           </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btnReceiveOnAccount" data-help="receive-on-account" onclick="openCreditDialog('RECEIPT', 'DEBTOR')" class="btn btn-secondary btn-sm">Receive money on account</button>
+            <button type="button" id="btnPayAdvance" onclick="openCreditDialog('RECEIPT', 'CREDITOR')" class="btn btn-secondary btn-sm">Pay supplier in advance</button>
+          </div>
           <dl class="flex flex-wrap gap-2">
             <div class="card px-3.5 py-2"><dt class="text-2xs text-zinc-500">Owed to you</dt><dd id="arapTotalDebtorsBadge" class="font-mono text-sm font-semibold tabular">$0.00</dd></div>
             <div class="card px-3.5 py-2"><dt class="text-2xs text-zinc-500">You owe</dt><dd id="arapTotalCreditorsBadge" class="font-mono text-sm font-semibold tabular">$0.00</dd></div>
@@ -415,9 +419,38 @@
         <div class="tabs" role="tablist" aria-label="Ledger">
           <button type="button" role="tab" onclick="switchARAPTab('DEBTOR')" id="arap-tab-DEBTOR" class="tab" aria-selected="true">Debtors <span class="text-zinc-400 font-normal">· receivables</span></button>
           <button type="button" role="tab" onclick="switchARAPTab('CREDITOR')" id="arap-tab-CREDITOR" class="tab" aria-selected="false">Creditors <span class="text-zinc-400 font-normal">· payables</span></button>
+          <button type="button" role="tab" onclick="switchARAPTab('PARTIES')" id="arap-tab-PARTIES" class="tab" aria-selected="false">Customers &amp; suppliers</button>
         </div>
 
-        <form onsubmit="handleARAPSubmit(event)" class="card card-pad space-y-4">
+        <div id="partiesPanel" class="hidden card overflow-hidden">
+          <div class="card-pad flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200">
+            <div>
+              <h2 class="card-title">Customers &amp; suppliers</h2>
+              <p class="card-subtitle">Open balances and credit held on account. Click a name to open its ledger card.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="openPartyDialog(null, 'DEBTOR')" class="btn btn-primary btn-sm">+ Add customer</button>
+              <button type="button" onclick="openPartyDialog(null, 'CREDITOR')" class="btn btn-secondary btn-sm">+ Add supplier</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto scroll-thin">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Contact</th>
+                  <th scope="col" class="text-right">Open balance</th>
+                  <th scope="col" class="text-right">Credit held</th>
+                  <th scope="col" class="text-right"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="partiesTableBody" data-help="parties-list"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <form id="arapInvoiceForm" onsubmit="handleARAPSubmit(event)" class="card card-pad space-y-4">
           <input type="hidden" id="arapEditId" />
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 id="arapFormHeading" class="card-title">Add debtor invoice</h2>
@@ -498,10 +531,11 @@
               <button type="submit" id="settleSubmitBtn" class="btn btn-primary w-full">Apply to cashflow</button>
             </div>
           </form>
+          <p id="settleExcessNote" class="hidden p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-xs text-sky-900" role="status"></p>
           <div id="settlePreflightBox" class="hidden"></div>
         </div>
 
-        <div class="card overflow-hidden">
+        <div id="arapItemsCard" class="card overflow-hidden">
           <div class="overflow-x-auto scroll-thin">
             <table class="data-table">
               <thead>
@@ -576,10 +610,10 @@
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
-          <div class="card xl:col-span-2">
+          <div class="card xl:col-span-2" data-help="data-file-card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Save to a file on this computer</h2>
+                <h2 class="card-title flex items-center gap-1.5">Save to a file on this computer <button type="button" class="help-q" data-help-page="data-safe" aria-label="Help: saving to a data file" title="Help: saving to a data file">?</button></h2>
                 <p class="card-subtitle">Recommended. Every change is written to a <code class="font-mono">.sqlite</code> file straight away.</p>
               </div>
             </div>
@@ -608,10 +642,10 @@
             </div>
           </div>
 
-          <div class="card xl:col-span-2" id="backupFolderCard">
+          <div class="card xl:col-span-2" id="backupFolderCard" data-help="backup-folder-card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Automatic backups and change log</h2>
+                <h2 class="card-title flex items-center gap-1.5">Automatic backups and change log <button type="button" class="help-q" data-help-page="backups-first-steps" aria-label="Help: automatic backups" title="Help: automatic backups">?</button></h2>
                 <p class="card-subtitle">After every change, a dated copy of all data and a line in a change log you can open in Excel.</p>
               </div>
             </div>
@@ -804,7 +838,7 @@
         </div>
 
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-zinc-200">
-          <div class="tabs border-b-0 flex-wrap" role="tablist" aria-label="Report">
+          <div class="tabs border-b-0 flex-wrap" role="tablist" aria-label="Report" data-help="report-tabs">
             <button type="button" role="tab" onclick="switchReportTab('CASH_BANK')" id="rep-tab-CASH_BANK" class="tab">Cash &amp; bank position</button>
             <button type="button" role="tab" onclick="switchReportTab('BANK_LEDGER')" id="rep-tab-BANK_LEDGER" class="tab">Bank statement ledger</button>
             <button type="button" role="tab" onclick="switchReportTab('INCOME_EXP')" id="rep-tab-INCOME_EXP" class="tab">Income &amp; expenditure</button>
@@ -1041,8 +1075,8 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="txStatus" class="label">Status</label>
-              <select id="txStatus" onchange="runExpensePreFlightCheck()" class="field" aria-describedby="txStatusHint">
+              <div class="flex items-center gap-1.5 mb-1.5"><label for="txStatus" class="label mb-0">Status</label><button type="button" class="help-q" data-help-page="stages" aria-label="Help: the stages of an entry" title="Help: the stages of an entry">?</button></div>
+              <select id="txStatus" data-help="entry-status" onchange="runExpensePreFlightCheck()" class="field" aria-describedby="txStatusHint">
                 <option value="DRAFT">Draft</option>
                 <option value="FORECAST" selected>Forecast</option>
                 <option value="PENDING_APPROVAL">Pending approval</option>
@@ -1100,6 +1134,112 @@
         <button type="button" id="diskUseFileBtn" onclick="resolveDiskConflict('file')" class="btn btn-primary">Use the file on disk</button>
       </div>
     </div>
+  </div>
+
+  <!-- DIALOG: LEDGER CARD -->
+  <div id="ledgerCardDialog" class="hidden dialog-backdrop z-[50]" data-dialog>
+    <div class="dialog-panel sm:max-w-5xl" role="dialog" aria-modal="true" aria-labelledby="lcTitle">
+      <div class="dialog-header">
+        <div id="lcHeader"></div>
+        <button type="button" onclick="closeDialog('ledgerCardDialog')" class="btn btn-ghost btn-sm" aria-label="Close">Close</button>
+      </div>
+      <div class="dialog-body space-y-4">
+        <div class="flex flex-wrap items-end gap-3">
+          <div><label for="lcFrom" class="label">From (blank = the start)</label><input id="lcFrom" type="date" onchange="renderLedgerCard()" class="field font-mono" /></div>
+          <div><label for="lcTo" class="label">To</label><input id="lcTo" type="date" onchange="renderLedgerCard()" class="field font-mono" /></div>
+        </div>
+        <div class="overflow-x-auto scroll-thin rounded-lg border border-zinc-200">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Item</th>
+                <th scope="col">Reference</th>
+                <th scope="col">Account &amp; notes</th>
+                <th scope="col" class="text-right">Debit</th>
+                <th scope="col" class="text-right">Credit</th>
+                <th scope="col" class="text-right">Balance</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="lcBody"></tbody>
+          </table>
+        </div>
+        <div id="lcFooter" class="space-y-3"></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" id="lcRefundBtn" onclick="refundFromLedgerCard()" class="btn btn-secondary">Refund credit</button>
+        <button type="button" id="lcPrintBtn" onclick="printPartyStatement()" class="btn btn-primary">Print statement</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIALOG: CUSTOMER / SUPPLIER -->
+  <div id="partyDialog" class="hidden dialog-backdrop z-[50]" data-dialog>
+    <form class="dialog-panel sm:max-w-lg" role="dialog" aria-modal="true" aria-labelledby="partyDialogTitle" onsubmit="handlePartySubmit(event)">
+      <div class="dialog-header"><h2 id="partyDialogTitle" class="dialog-title">Add customer</h2></div>
+      <div class="dialog-body grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input type="hidden" id="partyEditId" />
+        <input type="hidden" id="partyKind" />
+        <div class="sm:col-span-2"><label for="partyName" class="label">Name</label><input id="partyName" type="text" required class="field" /></div>
+        <div><label for="partyPhone" class="label">Phone</label><input id="partyPhone" type="tel" class="field" /></div>
+        <div><label for="partyEmail" class="label">Email</label><input id="partyEmail" type="email" class="field" /></div>
+        <div class="sm:col-span-2"><label for="partyAddress" class="label">Address</label><input id="partyAddress" type="text" class="field" /></div>
+        <div class="sm:col-span-2"><label for="partyNotes" class="label">Notes</label><input id="partyNotes" type="text" class="field" /></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" onclick="closeDialog('partyDialog')" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- DIALOG: MONEY ON ACCOUNT / ADVANCE / REFUND -->
+  <div id="creditDialog" class="hidden dialog-backdrop z-[50]" data-dialog>
+    <form class="dialog-panel sm:max-w-lg" role="dialog" aria-modal="true" aria-labelledby="creditDialogTitle" onsubmit="handleCreditSubmit(event)">
+      <div class="dialog-header">
+        <div>
+          <h2 id="creditDialogTitle" class="dialog-title">Receive money on account</h2>
+          <p id="creditDialogDesc" class="dialog-desc"></p>
+        </div>
+      </div>
+      <div class="dialog-body grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <input type="hidden" id="creditMode" />
+        <input type="hidden" id="creditKind" />
+        <div class="sm:col-span-2"><label id="creditPartyLabel" for="creditParty" class="label">Customer</label><input id="creditParty" type="text" list="creditPartyList" required placeholder="Select or type a name" class="field" /><datalist id="creditPartyList"></datalist></div>
+        <div><label for="creditDate" class="label">Date</label><input id="creditDate" type="date" required class="field font-mono" /></div>
+        <div><label for="creditAmount" class="label">Amount (<span data-currency-label>USD</span>)</label><input id="creditAmount" type="number" step="0.01" min="0.01" required class="field font-mono text-right" /></div>
+        <div class="sm:col-span-2"><label for="creditAccount" class="label">Account</label><select id="creditAccount" required class="field"></select></div>
+        <div><label for="creditReference" class="label">Reference</label><input id="creditReference" type="text" class="field font-mono" /></div>
+        <div><label for="creditNotes" class="label">Notes</label><input id="creditNotes" type="text" class="field" /></div>
+        <p id="creditHeldInfo" class="sm:col-span-2 text-xs text-zinc-600"></p>
+        <div id="creditPreflight" class="sm:col-span-2 hidden"></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" onclick="closeDialog('creditDialog')" class="btn btn-secondary">Cancel</button>
+        <button type="submit" id="creditSubmitBtn" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- DIALOG: MERGE CUSTOMERS / SUPPLIERS -->
+  <div id="mergeDialog" class="hidden dialog-backdrop z-[50]" data-dialog>
+    <form class="dialog-panel sm:max-w-md" role="dialog" aria-modal="true" aria-labelledby="mergeDialogTitle" onsubmit="handleMergeSubmit(event)">
+      <div class="dialog-header">
+        <div>
+          <h2 id="mergeDialogTitle" class="dialog-title">Merge</h2>
+          <p id="mergeDialogDesc" class="dialog-desc"></p>
+        </div>
+      </div>
+      <div class="dialog-body space-y-3">
+        <input type="hidden" id="mergeFromId" />
+        <div><label for="mergeTarget" class="label">Keep this one</label><select id="mergeTarget" required class="field"></select></div>
+      </div>
+      <div class="dialog-footer">
+        <button type="button" onclick="closeDialog('mergeDialog')" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Merge</button>
+      </div>
+    </form>
   </div>
 
   <!-- DIALOG: CONFIRM (used instead of window.confirm) -->

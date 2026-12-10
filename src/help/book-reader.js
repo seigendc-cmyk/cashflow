@@ -6,7 +6,9 @@
 import { escapeHTML } from '../core/format.js';
 import { closeDialog, openDialog } from '../ui/dialogs.js';
 import { getBook } from './book-content.js';
-import { closeHelp, goToHelpRoute, isHelpOpen, loadHelpState, openHelp, saveHelpState } from './help-panel.js';
+import { closeHelp, goToHelpRoute, isHelpOpen, loadHelpState, openHelp, pageRoute, saveHelpState } from './help-panel.js';
+import { showMe } from './spotlight.js';
+import { attachGlossary, revealTerm } from './glossary.js';
 import { renderMarkdown } from './render.js';
 import { printHelp } from './help-print.js';
 
@@ -45,6 +47,7 @@ function showBookPage(pageId) {
   $('helpBookMeta').textContent = `Chapter ${chapterIndex + 1} · page ${page.number} of ${page.chapterPageCount}${ch ? ' · ' + ch.title : ''}`;
   $('helpBookTitle').textContent = page.title;
   $('helpBookBody').innerHTML = renderMarkdown(page.body);
+  attachGlossary($('helpBookBody'), { book, open: (id, slug) => { showBookPage(id); revealTerm(slug); } });
   const marked = helpBookmarks().includes(page.id);
   const btn = $('helpBookmarkBtn');
   btn.setAttribute('aria-pressed', String(marked));
@@ -63,6 +66,8 @@ function openHelpBook(pageId) {
   if (isHelpOpen()) closeHelp();
   showBookPage(id);
   openDialog('helpBookDialog', { initialFocus: '#helpBookPage' });
+  // The contents can only scroll to the open page once the book is on screen.
+  requestAnimationFrame(() => $('helpBookToc').querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'center' }));
 }
 
 /** Print buttons in the book: the open page's chapter, or the whole book. */
@@ -115,6 +120,16 @@ function wire() {
     if (toc) { showBookPage(toc.dataset.helpToc); $('helpBookPage').focus({ preventScroll: true }); return; }
     const link = e.target.closest('[data-help-link]');
     if (link) { e.preventDefault(); showBookPage(link.dataset.helpLink); return; }
+    const show = e.target.closest('[data-help-show]');
+    if (show) {
+      // Show the control with this page beside it in the panel.
+      e.preventDefault();
+      const page = currentId;
+      closeHelpBook();
+      openHelp(page);
+      showMe(show.dataset.helpShow, show.dataset.helpNote || '', pageRoute(page));
+      return;
+    }
     const go = e.target.closest('[data-help-go]');
     if (go) {
       // Go to the screen with this page beside it in the panel.

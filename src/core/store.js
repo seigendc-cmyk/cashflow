@@ -27,7 +27,9 @@ export const store = {
     accounts: [],
     entries: [],
     arapItems: [],
-    fixedAssets: []
+    fixedAssets: [],
+    parties: [],
+    partyCredits: []
   },
   memoryAuditLog: null,
   noticeTimer: null,

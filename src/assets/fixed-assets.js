@@ -8,6 +8,8 @@ import { renderApp } from '../dashboard/grid.js';
 import { calculateProjection } from '../projection/engine.js';
 import { can, currentActorName } from '../staff/permissions.js';
 import { syncARAPProjectedEntries } from '../arap/debtors-creditors.js';
+import { findOrCreateParty } from '../arap/parties.js';
+import { onInvoiceSaved } from '../arap/credit-engine.js';
 import { populatePartyDatalist } from '../transactions/entry-form.js';
 import { addDaysISO } from '../settings/defaults.js';
 import { saveState } from '../storage/database.js';
@@ -549,12 +551,19 @@ function buildProceedsEntry(a, f, id) {
   });
 }
 
+const creditData = (arapItems, entries) => ({
+  parties: store.state.parties || [], arapItems, partyCredits: store.state.partyCredits || [], entries
+});
+
 function buildDebtorItem(a, f, existing) {
+  // The buyer goes on the customer list so the sale stays tied to a ledger card.
+  const party = findOrCreateParty('DEBTOR', f.buyer);
   return {
+    partyId: party.id,
     id: existing?.id || `arap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     projectId: store.state.activeProjectId,
     kind: 'DEBTOR',
-    partyName: f.buyer,
+    partyName: party.name,
     reference: [a.assetTag, a.serialNumber ? `S/N ${a.serialNumber}` : ''].filter(Boolean).join(' ') || a.name,
     accountId: f.accountId,
     totalAmount: f.proceeds,
@@ -579,8 +588,11 @@ async function confirmDisposeAsset() {
   if (f.proceeds > 0 && f.accountId) {
     if (f.payLater) {
       debtor = buildDebtorItem(a, f, null);
-      store.state.arapItems = [...store.state.arapItems, debtor];
-      store.state.entries = syncARAPProjectedEntries(store.state.entries, store.state.arapItems);
+      // Same rule as any new invoice: the buyer's credit on account is used first.
+      const data = onInvoiceSaved(creditData(store.state.arapItems, store.state.entries), debtor, null);
+      store.state.arapItems = data.arapItems;
+      store.state.partyCredits = data.partyCredits;
+      store.state.entries = syncARAPProjectedEntries(data.entries, data.arapItems);
     } else {
       proceedsEntry = buildProceedsEntry(a, f);
       store.state.entries = [...store.state.entries, proceedsEntry];
@@ -615,6 +627,7 @@ async function confirmCorrectDisposal() {
   let arapItems = store.state.arapItems;
   let disposalTxId = a.disposalTxId;
   let disposalArapId = a.disposalArapId;
+  let partyCredits = store.state.partyCredits || [];
   const cashEntry = entries.find(e => e.id === a.disposalTxId);
   const debtor = arapItems.find(i => i.id === a.disposalArapId);
 
@@ -640,13 +653,18 @@ async function confirmCorrectDisposal() {
       return;
     }
     const updated = buildDebtorItem(a, { ...f, buyer: f.buyer || debtor.partyName }, debtor);
-    arapItems = arapItems.map(i => i.id === debtor.id ? updated : i);
-    entries = syncARAPProjectedEntries(entries, arapItems);
+    // Same rule as editing an invoice: a new buyer gives the old one their credit back.
+    const data = onInvoiceSaved(creditData(arapItems, entries), updated, debtor);
+    arapItems = data.arapItems;
+    partyCredits = data.partyCredits;
+    entries = syncARAPProjectedEntries(data.entries, arapItems);
   } else if (f.proceeds > 0 && f.accountId) {
     if (f.payLater) {
       const created = buildDebtorItem(a, f, null);
-      arapItems = [...arapItems, created];
-      entries = syncARAPProjectedEntries(entries, arapItems);
+      const data = onInvoiceSaved(creditData(arapItems, entries), created, null);
+      arapItems = data.arapItems;
+      partyCredits = data.partyCredits;
+      entries = syncARAPProjectedEntries(data.entries, arapItems);
       disposalArapId = created.id;
     } else {
       const created = buildProceedsEntry(a, f);
@@ -668,6 +686,7 @@ async function confirmCorrectDisposal() {
   const corrected = { ...a, disposalDate: f.date, disposalProceeds: f.proceeds, buyerName: f.buyer, disposalTxId, disposalArapId };
   store.state.entries = entries;
   store.state.arapItems = arapItems;
+  store.state.partyCredits = partyCredits;
   store.state.fixedAssets = store.state.fixedAssets.map(x => x.id === a.id ? corrected : x);
   const linked = entries.find(e => e.id === disposalTxId);
   logAudit(linked || { txRef: a.assetTag || a.name }, 'ASSET_DISPOSAL_EDIT', '', linked ? linked.status : '', f.proceeds,

@@ -20,7 +20,7 @@ You can also record who it is **Allocated to**; changes are kept in the allocati
 
 ## Depreciation and selling an asset
 <!-- id: assets-depreciation | screens: assets | keywords: depreciation, book value, dispose, sale, proceeds, straight-line -->
-LedgerFlow depreciates assets **straight-line, monthly**: cost less residual value, spread evenly over the useful life. The register shows depreciation to date and the **book value**.
+LedgerFlow works out {{depreciation}} **straight-line, monthly**: cost less residual value, spread evenly over the useful life. The register shows depreciation to date and the **book value**.
 
 Depreciation does not move cash. Only the purchase payment and any sale money affect the cashflow.
 

@@ -134,6 +134,25 @@ LedgerFlow derives from what you already enter; data entry does not change.
 - Drafts, items pending approval, cancelled and reversed items are never
   included. Debtor and creditor invoices and registered assets always are.
 
+## Customer & supplier credit and ledger cards
+
+Debtors & creditors has a **Customers & suppliers** tab: one list entry per
+customer or supplier (names already on invoices were turned into the list
+the first time the app opened). Paying more than an invoice, **Receive money
+on account** and **Pay supplier in advance** hold the money as credit, which
+is used on that party's oldest open invoice first. **Refund credit** pays it
+back. Each party has a **ledger card** with a running balance and age bands
+(set in Settings → Defaults), and **Print statement** prints it for the party.
+
+Code: `src/arap/credit-engine.js` (pure rules, plus `checkCreditIntegrity`,
+which proves every credit movement and its cash entry are tied together),
+`src/arap/parties.js` (list, credit dialog, merge) and
+`src/arap/ledger-card.js`. Tables: `parties`, `party_credits`; columns
+`arap_items.party_id`, `transactions.credit_id`. On the Balance Sheet, credit
+shows as *Customer credits held* (2160) and *Advances to suppliers* (1160).
+Tests: `tests/party-credits.test.cjs`, `tests/ledger-card.test.cjs`,
+`tests/age-bands.test.cjs`.
+
 ## Help
 
 Press **F1** on any screen, or click **Help** in the top bar. The help opens
@@ -161,7 +180,21 @@ text. Keep ids stable: other pages link to them. Extra markup:
 `reports:<TAB>`, `settings:<TAB>`, `entry-form:IN|OUT|CAPEX`,
 `capex-planner`), and `[text](help:page-id)` for a link to another page.
 Keep pages under 250 words. `tests/help-content.test.cjs` checks all of
-this when you run `npm test`.
+this when you run `npm test`, including that every screen has a page (put
+its key, such as `reports:PNL`, in the page's `screens`).
+
+- **Show me:** give the control `data-help="some-name"` (in `index.html` or
+  the JS template that draws it), then write
+  `[[Show me: some-name | A short note.]]` in a page. If the control lives
+  on another screen, LedgerFlow goes to the page's first Take me there
+  screen first; add the name to `TARGET_ROUTES` in `src/help/spotlight.js`
+  if no page says where it is.
+- **Glossary words:** add `- **Term** — meaning` to
+  `src/help/chapters/06a-glossary.md`, then mark the word in a page with
+  `{{Term}}` or `{{Term|shown text}}`. Case does not matter.
+- **(?) buttons:** `<button type="button" class="help-q"
+  data-help-page="page-id" aria-label="Help: topic">?</button>` next to a
+  control opens help at that page.
 
 ## Data file, automatic backups and change log
 

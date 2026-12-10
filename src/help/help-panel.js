@@ -10,6 +10,7 @@ import { getCurrentPage } from '../ui/router.js';
 import { getBook } from './book-content.js';
 import { currentContextKey, pageForContext } from './context.js';
 import { renderMarkdown } from './render.js';
+import { attachGlossary, hideTip, revealTerm } from './glossary.js';
 import { buildSearchIndex, searchBook } from './search.js';
 
 const STATE_KEY = 'lf_help_state';
@@ -75,6 +76,7 @@ function showHelpPage(pageId, { push = true } = {}) {
   $('helpPageTitle').textContent = page.title;
   $('helpPageMeta').textContent = `Chapter ${ch ? ch.order : ''} · page ${page.number} of ${page.chapterPageCount}${ch ? ' · ' + ch.title : ''}`;
   $('helpPageBody').innerHTML = renderMarkdown(page.body);
+  attachGlossary($('helpPageBody'), { book, open: (id, slug) => { showHelpPage(id); revealTerm(slug); } });
   hideNotice();
   hideResults();
   $('helpArticle')?.classList.remove('hidden');
@@ -135,6 +137,7 @@ function closeHelp() {
   const panel = $('helpPanel');
   if (!panel) return;
   const hadFocus = panel.contains(document.activeElement);
+  hideTip();
   panel.classList.add('hidden');
   document.body.classList.remove('help-open');
   $('helpBtn')?.setAttribute('aria-expanded', 'false');
@@ -175,6 +178,8 @@ function arrived(page, tab) {
 /** Opens the screen a help page is about. Returns false (and says so) when it can't. */
 function goToHelpRoute(route) {
   const [page, tab] = String(route || '').split(':');
+  // Already there: do nothing, so an open form keeps what was typed.
+  if (page && arrived(page, tab)) { hideNotice(); return true; }
   try {
     const opener = ROUTE_OPENERS[page];
     if (opener) opener(tab);
@@ -183,6 +188,14 @@ function goToHelpRoute(route) {
   if (arrived(page, tab)) { hideNotice(); return true; }
   showNotice(NO_ACCESS);
   return false;
+}
+
+/** The screen a help page is about: its first Take me there, else its first screen. */
+function pageRoute(pageId) {
+  const page = getBook().byId.get(pageId);
+  if (!page) return undefined;
+  const go = page.body.match(/\[\[Go:\s*([^\]]+?)\s*\]\]/);
+  return go ? go[1] : (page.screens[0] || undefined);
 }
 
 // ---------------- Search ----------------
@@ -219,6 +232,12 @@ function wire() {
     if (link) { e.preventDefault(); showHelpPage(link.dataset.helpLink); $('helpPageTitle')?.focus({ preventScroll: true }); return; }
     const go = e.target.closest('[data-help-go]');
     if (go) { e.preventDefault(); goToHelpRoute(go.dataset.helpGo); return; }
+    const show = e.target.closest('[data-help-show]');
+    if (show) {
+      e.preventDefault();
+      if (typeof window.showMe === 'function') window.showMe(show.dataset.helpShow, show.dataset.helpNote || '', pageRoute(currentId));
+      return;
+    }
     const res = e.target.closest('[data-help-result]');
     if (res) {
       e.preventDefault();
@@ -247,6 +266,14 @@ function wire() {
   });
 }
 
+// (?) buttons beside tricky controls open help at their page.
+document.addEventListener('click', e => {
+  const q = e.target instanceof Element ? e.target.closest('.help-q[data-help-page]') : null;
+  if (!q) return;
+  e.preventDefault();
+  openHelp(q.dataset.helpPage);
+});
+
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
 else wire();
 
@@ -258,6 +285,7 @@ export {
   isHelpOpen,
   loadHelpState,
   openHelp,
+  pageRoute,
   saveHelpState,
   showHelpPage,
   toggleHelp,

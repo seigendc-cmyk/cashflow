@@ -3,6 +3,7 @@
  */
 
 import { store } from '../core/store.js';
+import { buildPartiesFromItems } from '../arap/credit-engine.js';
 import { getDefaultAnchorDate } from '../core/dates.js';
 import { persistSQLiteDatabase } from './persistence.js';
 import { normalizeEntry } from '../transactions/lifecycle.js';
@@ -166,6 +167,37 @@ function initSQLiteSchema() {
   `);
   const arapCols = new Set(queryAllObjects('PRAGMA table_info(arap_items);').map(r => r.name));
   if (!arapCols.has('invoice_date')) store.db.run('ALTER TABLE arap_items ADD COLUMN invoice_date TEXT;');
+  if (!arapCols.has('party_id')) store.db.run('ALTER TABLE arap_items ADD COLUMN party_id TEXT;');
+  const txCols2 = new Set(queryAllObjects('PRAGMA table_info(transactions);').map(r => r.name));
+  if (!txCols2.has('credit_id')) store.db.run('ALTER TABLE transactions ADD COLUMN credit_id TEXT;');
+  store.db.run(`
+    CREATE TABLE IF NOT EXISTS parties (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      name TEXT NOT NULL,
+      phone TEXT,
+      email TEXT,
+      address TEXT,
+      notes TEXT,
+      created_at TEXT
+    );
+  `);
+  store.db.run(`
+    CREATE TABLE IF NOT EXISTS party_credits (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      party_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      date TEXT,
+      amount REAL DEFAULT 0,
+      arap_id TEXT,
+      tx_id TEXT,
+      reference TEXT,
+      notes TEXT,
+      created_at TEXT
+    );
+  `);
   migrateFinanceCostAccounts();
 }
 
@@ -280,7 +312,9 @@ function buildInitialCleanState() {
     accounts: buildStandardTwoLevelCOA('proj_default'),
     entries: [],
     arapItems: [],
-    fixedAssets: []
+    fixedAssets: [],
+    parties: [],
+    partyCredits: []
   };
 }
 
@@ -324,18 +358,34 @@ async function writeStateToSQLite() {
     store.state.entries = store.state.entries.map(normalizeEntry);
     for (const e of store.state.entries) {
       store.db.run(
-        `INSERT INTO transactions (id, project_id, account_id, period_index, period_key, date, amount, note, rating, is_recurring, arap_id, updated_at, status, settled_amount, actual_date, tx_ref, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-        [e.id, store.state.activeProjectId, e.accountId, Number(e.periodIndex) || 0, e.periodKey || e.date || '', e.date || e.periodKey || '', Number(e.amount) || 0, e.note || '', Number(e.rating) || 0, e.isRecurring ? 1 : 0, e.arapId || null, e.updatedAt || new Date().toISOString(), e.status, Number(e.settledAmount) || 0, e.actualDate || '', e.txRef, e.createdAt]
+        `INSERT INTO transactions (id, project_id, account_id, period_index, period_key, date, amount, note, rating, is_recurring, arap_id, updated_at, status, settled_amount, actual_date, tx_ref, created_at, credit_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [e.id, store.state.activeProjectId, e.accountId, Number(e.periodIndex) || 0, e.periodKey || e.date || '', e.date || e.periodKey || '', Number(e.amount) || 0, e.note || '', Number(e.rating) || 0, e.isRecurring ? 1 : 0, e.arapId || null, e.updatedAt || new Date().toISOString(), e.status, Number(e.settledAmount) || 0, e.actualDate || '', e.txRef, e.createdAt, e.creditId || null]
       );
     }
 
     store.db.run('DELETE FROM arap_items WHERE project_id = ?;', [store.state.activeProjectId]);
     for (const item of store.state.arapItems) {
       store.db.run(
-        `INSERT INTO arap_items (id, project_id, kind, party_name, reference, account_id, total_amount, settled_amount, due_date, expected_date, auto_project, notes, created_at, invoice_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
-        [item.id, store.state.activeProjectId, item.kind, item.partyName, item.reference || '', item.accountId || '', Number(item.totalAmount) || 0, Number(item.settledAmount) || 0, item.dueDate || '', item.expectedDate || '', item.autoProject ? 1 : 0, item.notes || '', item.createdAt || new Date().toISOString(), item.invoiceDate || '']
+        `INSERT INTO arap_items (id, project_id, kind, party_name, reference, account_id, total_amount, settled_amount, due_date, expected_date, auto_project, notes, created_at, invoice_date, party_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [item.id, store.state.activeProjectId, item.kind, item.partyName, item.reference || '', item.accountId || '', Number(item.totalAmount) || 0, Number(item.settledAmount) || 0, item.dueDate || '', item.expectedDate || '', item.autoProject ? 1 : 0, item.notes || '', item.createdAt || new Date().toISOString(), item.invoiceDate || '', item.partyId || null]
+      );
+    }
+
+    store.db.run('DELETE FROM parties WHERE project_id = ?;', [store.state.activeProjectId]);
+    for (const pt of (store.state.parties || [])) {
+      store.db.run(
+        `INSERT INTO parties (id, project_id, kind, name, phone, email, address, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [pt.id, store.state.activeProjectId, pt.kind, pt.name, pt.phone || '', pt.email || '', pt.address || '', pt.notes || '', pt.createdAt || new Date().toISOString()]
+      );
+    }
+
+    store.db.run('DELETE FROM party_credits WHERE project_id = ?;', [store.state.activeProjectId]);
+    for (const c of (store.state.partyCredits || [])) {
+      store.db.run(
+        `INSERT INTO party_credits (id, project_id, party_id, type, date, amount, arap_id, tx_id, reference, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [c.id, store.state.activeProjectId, c.partyId, c.type, c.date || '', Number(c.amount) || 0, c.arapId || '', c.txId || '', c.reference || '', c.notes || '', c.createdAt || new Date().toISOString()]
       );
     }
 
@@ -387,6 +437,7 @@ function map_txRow(r) {
     rating: Number(r.rating) || 0,
     isRecurring: Number(r.is_recurring) || 0,
     arapId: r.arap_id || null,
+    creditId: r.credit_id || null,
     updatedAt: r.updated_at || '',
     status: r.status || '',
     settledAmount: Number(r.settled_amount) || 0,
@@ -411,7 +462,24 @@ function map_arapRow(r) {
     autoProject: Number(r.auto_project) === 1,
     notes: r.notes || '',
     createdAt: r.created_at || '',
-    invoiceDate: r.invoice_date || (r.created_at ? String(r.created_at).slice(0, 10) : '')
+    invoiceDate: r.invoice_date || (r.created_at ? String(r.created_at).slice(0, 10) : ''),
+    partyId: r.party_id || ''
+  });
+}
+
+function map_partyRow(r) {
+  return ({
+    id: r.id, projectId: r.project_id, kind: r.kind, name: r.name,
+    phone: r.phone || '', email: r.email || '', address: r.address || '', notes: r.notes || '',
+    createdAt: r.created_at || ''
+  });
+}
+
+function map_creditRow(r) {
+  return ({
+    id: r.id, projectId: r.project_id, partyId: r.party_id, type: r.type, date: r.date || '',
+    amount: Number(r.amount) || 0, arapId: r.arap_id || '', txId: r.tx_id || '',
+    reference: r.reference || '', notes: r.notes || '', createdAt: r.created_at || ''
   });
 }
 
@@ -452,7 +520,8 @@ function loadProjectDataset(pid) {
     return {
       project: { ...project, openingBalance: Number(store.state.initialOpeningBalance) || 0, currency: store.state.currency, anchorDate: store.state.anchorDate },
       accounts: store.state.accounts, entries: store.state.entries,
-      arapItems: store.state.arapItems || [], fixedAssets: store.state.fixedAssets || []
+      arapItems: store.state.arapItems || [], fixedAssets: store.state.fixedAssets || [],
+      parties: store.state.parties || [], partyCredits: store.state.partyCredits || []
     };
   }
   if (!store.db) return null;
@@ -461,7 +530,9 @@ function loadProjectDataset(pid) {
     accounts: queryAllObjects('SELECT * FROM coa WHERE project_id = ? ORDER BY code ASC;', [pid]).map(map_coaRow),
     entries: queryAllObjects('SELECT * FROM transactions WHERE project_id = ?;', [pid]).map(map_txRow),
     arapItems: queryAllObjects('SELECT * FROM arap_items WHERE project_id = ? ORDER BY due_date ASC;', [pid]).map(map_arapRow),
-    fixedAssets: queryAllObjects('SELECT * FROM fixed_assets WHERE project_id = ? ORDER BY purchase_date ASC;', [pid]).map(map_faRow)
+    fixedAssets: queryAllObjects('SELECT * FROM fixed_assets WHERE project_id = ? ORDER BY purchase_date ASC;', [pid]).map(map_faRow),
+    parties: queryAllObjects('SELECT * FROM parties WHERE project_id = ? ORDER BY name ASC;', [pid]).map(map_partyRow),
+    partyCredits: queryAllObjects('SELECT * FROM party_credits WHERE project_id = ? ORDER BY date ASC, created_at ASC;', [pid]).map(map_creditRow)
   };
 }
 
@@ -508,6 +579,27 @@ function syncStateFromSQLite() {
 
   const faRows = queryAllObjects('SELECT * FROM fixed_assets WHERE project_id = ? ORDER BY purchase_date ASC;', [activeId]);
   store.state.fixedAssets = faRows.map(map_faRow);
+
+  store.state.parties = queryAllObjects('SELECT * FROM parties WHERE project_id = ? ORDER BY name ASC;', [activeId]).map(map_partyRow);
+  store.state.partyCredits = queryAllObjects('SELECT * FROM party_credits WHERE project_id = ? ORDER BY date ASC, created_at ASC;', [activeId]).map(map_creditRow);
+  migratePartiesForActiveProject();
+}
+
+// Gives every debtor/creditor item of the active project a customer or
+// supplier from the list, creating list entries from the names on the
+// invoices. A no-op once every item has one; never deletes anything.
+function migratePartiesForActiveProject() {
+  const pid = store.state.activeProjectId;
+  const res = buildPartiesFromItems(store.state.arapItems, store.state.parties, pid);
+  const changed = res.arapItems.filter((it, i) => it !== store.state.arapItems[i]);
+  if (!res.created && !changed.length) return;
+  for (const pt of res.parties.slice(store.state.parties.length)) {
+    store.db.run(`INSERT OR REPLACE INTO parties (id, project_id, kind, name, phone, email, address, notes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      [pt.id, pid, pt.kind, pt.name, '', '', '', '', pt.createdAt]);
+  }
+  for (const it of changed) store.db.run('UPDATE arap_items SET party_id = ? WHERE id = ?;', [it.partyId, it.id]);
+  store.state.parties = res.parties;
+  store.state.arapItems = res.arapItems;
 }
 
 function parseFinancing(text) {

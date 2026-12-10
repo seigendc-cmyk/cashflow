@@ -106,4 +106,18 @@ Set the opening cash for a project before entering money.
   check(tb && tb.snippetHTML.includes('<mark>Compare</mark>') && tb.snippetHTML.includes('balance sheet') && !tb.snippetHTML.includes('help:bs') && !tb.snippetHTML.includes('['), `the snippet marks the match and shows links as plain text (${tb && tb.snippetHTML})`);
   check(tb && tb.title === 'Trial balance' && tb.chapterTitle === 'Chapter one', 'results carry the page and chapter titles');
 
+  // ---- Glossary ----
+  const fs = require('fs');
+  const g = await import('../src/help/glossary.js');
+  const gsrc = fs.readFileSync(require('path').join(__dirname, '../src/help/chapters/06a-glossary.md'), 'utf8');
+  const gbook = bp.buildBook([bp.parseChapter(gsrc, 1)]);
+  const gmap = g.parseGlossary(gbook);
+  const TERMS = ['accrual', 'actual', 'approved', 'balance sheet', 'CAPEX', 'cash basis', 'committed', 'credit', 'creditor', 'debit', 'debtor', 'depreciation', 'double entry', 'due', 'forecast', 'hire purchase', 'opening balance', 'OpEx', 'profit and loss', 'settled', 'trial balance', 'working capital'];
+  const gMissing = TERMS.filter(t => !gmap.has(g.termSlug(t)));
+  check(!gMissing.length, 'the glossary has every listed term' + (gMissing.length ? ': missing ' + gMissing.join(', ') : ''));
+  check(g.termSlug('Trial balance') === 'trial-balance' && g.termSlug('  trial   BALANCE ') === 'trial-balance', 'term slugs ignore case and extra spaces');
+  const tbEntry = gmap.get('trial-balance');
+  check(tbEntry && tbEntry.term === 'Trial balance' && /debits equal/.test(tbEntry.meaning) && tbEntry.pageId === 'glossary-h-w', 'each term carries its meaning and its page');
+  check(g.parseGlossary(bp.buildBook([bp.parseChapter(CH_A, 1)])).size === 0, 'a book without a glossary chapter has no terms');
+
 })().catch(e => { console.log('FAIL unit tests crashed: ' + e.message); process.exitCode = 1; });

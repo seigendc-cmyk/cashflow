@@ -3,10 +3,12 @@
 const fs = require('fs');
 const { chromium, devices } = require('playwright');
 const { APP, NM, OUT } = require('./paths.cjs');
+const { fitsScreen } = require('./helpers/fit.cjs');
 
 const PAGES = [
   ['Dashboard', "navigate('dashboard')"], ['Transactions', 'openTxRegisterModal()'], ['Debtors & creditors', "openARAPModal('DEBTOR')"],
-  ['Fixed assets', 'openAssetModal()'], ['Reports: cash & bank', "openReportsModal('CASH_BANK')"], ['Reports: profit & loss', "openReportsModal('PNL')"],
+  ['Customers & suppliers', "openARAPModal('DEBTOR'); switchARAPTab('PARTIES')"], ['Money on account dialog', "openARAPModal('DEBTOR'); openCreditDialog('RECEIPT', 'DEBTOR')"],
+  ['Fixed assets', "closeDialog('creditDialog'); openAssetModal()"], ['Reports: cash & bank', "openReportsModal('CASH_BANK')"], ['Reports: profit & loss', "openReportsModal('PNL')"],
   ['Reports: balance sheet', "openReportsModal('BALANCE_SHEET')"], ['Reports: trial balance', "openReportsModal('TRIAL_BALANCE')"],
   ['Reports: CAPEX plans', "openReportsModal('CAPEX_PLANS')"], ['Chart of accounts', 'openCOAModal()'], ['Projects', 'openProjectModal()'],
   ['Settings', "openSettingsModal('COMPANY')"], ['Staff & roles', "openSettingsModal('STAFF')"], ['Data & backup', 'openBackupModal()']
@@ -63,20 +65,7 @@ const PAGES = [
     const bad = [];
     for (const [page, js] of PAGES) {
       await p.evaluate(js); await p.waitForTimeout(300);
-      const r = await p.evaluate((W) => {
-        const clipBox = el => { for (let a = el.parentElement; a; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return a; return null; };
-        const tableScroller = a => a && /(auto|scroll)/.test(getComputedStyle(a).overflowX) && a.querySelector('table');
-        const cut = [];
-        for (const el of document.querySelectorAll('button, input, select, textarea, label, a, h1, h2, h3, p, legend')) {
-          const s = getComputedStyle(el), rc = el.getBoundingClientRect();
-          if (s.display === 'none' || s.visibility === 'hidden' || !rc.width || !rc.height) continue;
-          const cb = clipBox(el);
-          if (tableScroller(cb)) continue;
-          const limit = Math.min(W, cb && cb !== document.documentElement && cb !== document.body ? cb.getBoundingClientRect().right : W);
-          if (rc.right > limit + 1) cut.push((el.textContent || el.value || el.tagName).trim().slice(0, 30));
-        }
-        return { wide: document.documentElement.scrollWidth - W, cut: [...new Set(cut)].slice(0, 3) };
-      }, W);
+      const r = await fitsScreen(p, W);
       if (r.wide > 0 || r.cut.length) bad.push(`${page}${r.wide > 0 ? ` ${r.wide}px too wide` : ''}${r.cut.length ? ` cut off: ${r.cut.join(', ')}` : ''}`);
     }
     check(!bad.length, `${name}: all ${PAGES.length} pages fit the screen` + (bad.length ? ' — ' + bad.join(' | ') : ''));

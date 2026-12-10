@@ -171,6 +171,7 @@ async function clearAllFigures() {
   logAudit(null, 'CLEAR_ALL', '', '', 0, `Cleared ${store.state.entries.length} transaction(s) and ${store.state.arapItems.length} debtor/creditor item(s)`);
   store.state.entries = [];
   store.state.arapItems = [];
+  store.state.partyCredits = [];
   store.state.initialOpeningBalance = 0;
   await saveState();
   renderApp();

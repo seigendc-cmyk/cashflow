@@ -236,7 +236,7 @@ function planFormHTML() {
   return `
     <div class="flex items-start justify-between gap-3">
       <div>
-        <h2 id="capexPlannerTitle" class="card-title">Plan a purchase</h2>
+        <h2 id="capexPlannerTitle" class="card-title flex items-center gap-1.5">Plan a purchase <button type="button" class="help-q" data-help-page="capex-planner" aria-label="Help: when is it safe to buy" title="Help: when is it safe to buy">?</button></h2>
         <p class="hint mt-0.5">Finds the earliest date you can buy without closing cash dropping below your low-cash level, counting only paid, due and approved items. Forecasts are not relied on.</p>
       </div>
       <button type="button" onclick="closeCapexPlanner()" class="btn btn-ghost btn-sm shrink-0">Close</button>
