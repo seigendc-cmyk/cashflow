@@ -558,6 +558,42 @@ const { APP } = require('./paths.cjs');
   check(JSON.stringify(f9.correctParty) === '[450,true,true,"Asset Buyer Two",0,100]', 'correcting the buyer keeps the debtor tied to a customer and gives the first buyer their credit back ' + JSON.stringify(f9.correctParty));
   check(f9.hs && f9.hs.length === 0, 'register and asset sales stay hand-shaked, also after reload ' + JSON.stringify(f9.hs));
 
+  // ---------------- Credit is visible on the Debtors & creditors screen ----------------
+  const f10 = await p.evaluate(async () => {
+    const R = {};
+    try {
+      await __reset();
+      await __addInvoice('DEBTOR', 'Today & Tomorrow Parts', 210, 'TT-1');
+      document.getElementById('appNotice').textContent = '';
+      await __settle('TT-1', 320);
+      R.notice = document.getElementById('appNotice').textContent.replace('×', '').trim();
+      switchARAPTab('DEBTOR');
+      const row = [...document.querySelectorAll('#arapTableBody tr')].find(r => /TT-1/.test(r.textContent));
+      R.rowCredit = row && row.querySelector('[data-credit-held]') ? row.querySelector('[data-credit-held]').textContent.trim() : '';
+      R.customerBadge = (document.getElementById('arapCreditHeldBadge') || {}).textContent || '';
+      openCreditDialog('RECEIPT', 'CREDITOR');
+      document.getElementById('creditParty').value = 'Prepaid Supplier';
+      document.getElementById('creditAmount').value = '45';
+      document.getElementById('creditDate').value = __iso(0);
+      await handleCreditSubmit({ preventDefault() {} });
+      closeDialog('creditDialog');
+      renderARAPLedger();
+      R.advanceBadge = (document.getElementById('arapAdvancesBadge') || {}).textContent || '';
+      // a fully used credit shows no label
+      await __addInvoice('DEBTOR', 'Today & Tomorrow Parts', 110, 'TT-2');
+      switchARAPTab('DEBTOR');
+      R.afterUse = [...document.querySelectorAll('#arapTableBody [data-credit-held]')].length;
+      R.customerBadgeAfter = (document.getElementById('arapCreditHeldBadge') || {}).textContent || '';
+    } catch (e) { R.err = e.message + ' ' + (e.stack || '').split('\n')[1]; }
+    return R;
+  });
+  check(!f10.err, 'credit visibility scenario runs ' + (f10.err || ''));
+  check(f10.notice === "$110.00 more than owed is held as credit on Today & Tomorrow Parts's account.", 'saving an overpayment says where the extra went (' + f10.notice + ')');
+  check(f10.rowCredit === 'Credit $110.00', 'the invoice table shows the credit under the name (' + f10.rowCredit + ')');
+  check(/\$110\.00/.test(f10.customerBadge), 'the summary shows customer credit held (' + f10.customerBadge + ')');
+  check(/\$45\.00/.test(f10.advanceBadge), 'the summary shows advances paid to suppliers (' + f10.advanceBadge + ')');
+  check(f10.afterUse === 0 && /\$0\.00/.test(f10.customerBadgeAfter), 'once the credit is used up, the label goes and the summary is 0 (' + f10.afterUse + ', ' + f10.customerBadgeAfter + ')');
+
   // --- more sections ---
 
   check(errs.length === 0, 'no page errors ' + errs.join(' | '));

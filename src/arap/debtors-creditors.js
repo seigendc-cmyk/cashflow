@@ -13,7 +13,7 @@ import { logAudit, normalizeEntry, todayISO } from '../transactions/lifecycle.js
 import { escapeHTML, formatCurrency } from '../core/format.js';
 import { showPage } from '../ui/router.js';
 import { confirmDialog } from '../ui/dialogs.js';
-import { autoApplyCredit, onInvoiceDeleted, onInvoiceSaved } from './credit-engine.js';
+import { autoApplyCredit, creditHeld, onInvoiceDeleted, onInvoiceSaved } from './credit-engine.js';
 import { findPartyByName, renderPartiesList } from './parties.js';
 import { showNotice } from '../transactions/lifecycle.js';
 
@@ -454,6 +454,13 @@ async function handleARAPSettleSubmit(event) {
   closeARAPSettlePanel();
   renderARAPLedger();
   renderApp();
+  if (simData.excess > 0.005) {
+    // Tell the owner where the extra went; it is otherwise only on the ledger card.
+    const held = simData.item.partyId ? creditHeld(simData.item.partyId, store.state.partyCredits) : simData.excess;
+    const used = Math.round((simData.excess - Math.min(simData.excess, held)) * 100) / 100;
+    showNotice(`${formatCurrency(simData.excess)} more than owed is held as credit on ${simData.item.partyName}'s account.`
+      + (used > 0.005 ? ` ${formatCurrency(used)} of it was used on their other open invoices.` : ''), 'success');
+  }
 }
 
 function renderARAPLedger() {
@@ -466,6 +473,12 @@ function renderARAPLedger() {
 
   document.getElementById('arapTotalDebtorsBadge').textContent = formatCurrency(openDebtors);
   document.getElementById('arapTotalCreditorsBadge').textContent = formatCurrency(openCreditors);
+  const heldFor = kind => (store.state.parties || []).filter(p => p.kind === kind)
+    .reduce((s, p) => s + creditHeld(p.id, store.state.partyCredits || []), 0);
+  const creditBadge = document.getElementById('arapCreditHeldBadge');
+  if (creditBadge) creditBadge.textContent = formatCurrency(heldFor('DEBTOR'));
+  const advanceBadge = document.getElementById('arapAdvancesBadge');
+  if (advanceBadge) advanceBadge.textContent = `Advances to suppliers ${formatCurrency(heldFor('CREDITOR'))}`;
 
   const tbody = document.getElementById('arapTableBody');
   const items = store.state.arapItems.filter(i => i.kind === store.activeARAPTab);
@@ -490,11 +503,13 @@ function renderARAPLedger() {
     const balance = Math.max(0, Math.round((total - settled) * 100) / 100);
     const isSettled = balance <= 0.005;
     const isOverdue = !isSettled && item.dueDate < todayIso;
+    const partyCredit = item.partyId ? creditHeld(item.partyId, store.state.partyCredits || []) : 0;
 
     return `
       <tr class="hover:bg-slate-50/80">
         <td class="px-3.5 py-2.5">
           ${item.partyId ? `<button type="button" class="font-bold text-slate-900 hover:underline text-left" onclick="openLedgerCard('${item.partyId}')" title="Open the ledger card">${escapeHTML(item.partyName)}</button>` : `<div class="font-bold text-slate-900">${escapeHTML(item.partyName)}</div>`}
+          ${partyCredit > 0.005 ? `<div data-credit-held class="text-[11px] font-semibold text-emerald-700">Credit ${formatCurrency(partyCredit)}</div>` : ''}
           <div class="text-[11px] font-mono text-slate-500">${escapeHTML(item.reference || 'No Ref')}${item.notes ? ' • ' + escapeHTML(item.notes) : ''}</div>
         </td>
         <td class="px-3.5 py-2.5 text-slate-700">
