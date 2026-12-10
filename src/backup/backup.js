@@ -13,6 +13,7 @@ import { refreshUserChip, showLockScreen } from '../staff/auth.js';
 import { isSignInEnabled } from '../staff/permissions.js';
 import { buildStandardTwoLevelCOA, initSQLiteSchema, queryScalar, saveState, setSQLSetting, syncStateFromSQLite, writeStateToSQLite } from '../storage/database.js';
 import { renderSafetyCopyLink } from '../storage/disk-file.js';
+import { renderBackupFolderStatus } from '../storage/backup-folder.js';
 import { persistSQLiteDatabase, updateSQLiteStatusBadge } from '../storage/persistence.js';
 import { logAudit, showNotice } from '../transactions/lifecycle.js';
 import { showPage } from '../ui/router.js';
@@ -25,6 +26,7 @@ import { getActiveView, viewLabel } from '../projection/views.js';
 function openBackupModal() {
   updateSQLiteStatusBadge();
   renderSafetyCopyLink();
+  renderBackupFolderStatus();
   const msg = document.getElementById('backupFeedbackMsg');
   if (msg) msg.classList.add('hidden');
   showPage('data');

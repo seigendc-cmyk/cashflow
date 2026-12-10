@@ -148,29 +148,35 @@ const NEW = APP;
   check(await p.isVisible('#safetyCopyRow'), 'the replaced (empty) copy is kept and downloadable');
   await p.evaluate(() => closeBackupModal());
 
-  // 6. File changed elsewhere -> conflict chooser, nothing overwritten
-  await p.evaluate(async () => {
-    const probe = new SQL.Database(db.export());
-    probe.run(`INSERT INTO projects (id, name, description, opening_balance, period_type, start_date, num_periods, liquidity_mode, currency, created_at) VALUES ('p_other','From other PC','',0,'MONTH','2026-01-01',12,'OPEN_PLUS_REALISED','USD','x')`);
+  // 6. File changed elsewhere (another PC) while this app had nothing new -> loaded automatically
+  const otherPcWrites = (sql) => p.evaluate(async (q) => {
+    const probe = new SQL.Database(new Uint8Array(await (await disk.handle.getFile()).arrayBuffer()));
+    probe.run(q);
     const bytes = probe.export(); probe.close();
+    await new Promise(r => setTimeout(r, 30));
     const w = await disk.handle.createWritable(); await w.write(bytes); await w.close();
-  });
+  }, sql);
+  await otherPcWrites(`INSERT INTO projects (id, name, description, opening_balance, period_type, start_date, num_periods, liquidity_mode, currency, created_at) VALUES ('p_other','From other PC','',0,'MONTH','2026-01-01',12,'OPEN_PLUS_REALISED','USD','x')`);
   const otherCrc = (await readFile()).crc;
   await restart(2200);
-  check(await p.isVisible('#diskConflictModal') && await p.evaluate(() => disk.status) === 'conflict', 'a file changed elsewhere opens the "which copy" chooser');
-  await p.screenshot({ path: S + '/disk_conflict.png' });
+  check(await p.isHidden('#diskConflictModal') && await p.evaluate(() => disk.status === 'connected' && state.projects.some(x => x.id === 'p_other')), 'a file saved on another computer (no changes here) is loaded at start-up without questions');
+  check((await readFile()).crc === otherCrc, 'loading it does not rewrite the file');
+
+  // 6b. Both changed -> conflict chooser, nothing overwritten
+  await otherPcWrites(`UPDATE projects SET name = 'Renamed on other PC' WHERE id = 'p_other'`);
+  const otherCrc2 = (await readFile()).crc;
   await addEntry('t7', 700).catch(() => {});
-  check((await readFile()).crc === otherCrc, 'while undecided the file is not overwritten');
+  await p.waitForTimeout(500);
+  check(await p.isVisible('#diskConflictModal') && await p.evaluate(() => disk.status) === 'conflict', 'when both this app and the file changed, the "which copy" chooser opens');
+  await p.screenshot({ path: S + '/disk_conflict.png' });
+  check((await readFile()).crc === otherCrc2, 'while undecided the file is not overwritten');
   await p.click('#diskUseFileBtn'); await p.waitForTimeout(800);
-  check(await p.evaluate(() => state.projects.some(x => x.id === 'p_other')) && await p.evaluate(() => disk.status) === 'connected', '"Use the file on disk" loads it and resumes saving');
+  check(await p.evaluate(() => state.projects.some(x => x.name === 'Renamed on other PC')) && await p.evaluate(() => disk.status) === 'connected', '"Use the file on disk" loads it and resumes saving');
 
   // 7. Conflict -> keep app copy overwrites file
-  await p.evaluate(async () => {
-    const probe = new SQL.Database(db.export()); probe.run(`DELETE FROM projects WHERE id='p_other'`);
-    const bytes = probe.export(); probe.close();
-    const w = await disk.handle.createWritable(); await w.write(bytes); await w.close();
-  });
-  await restart(2200);
+  await otherPcWrites(`DELETE FROM projects WHERE id='p_other'`);
+  await addEntry('t7b', 710).catch(() => {});
+  await p.waitForTimeout(500);
   await p.click("text=Keep the app's copy"); await p.waitForTimeout(800);
   f = await readFile(); appCrc = await p.evaluate(() => crc32(db.export()));
   check(f.crc === appCrc && await p.evaluate(() => state.projects.some(x => x.id === 'p_other')), '"Keep the app\'s copy" overwrites the file with the app data');

@@ -134,6 +134,31 @@ LedgerFlow derives from what you already enter; data entry does not change.
 - Drafts, items pending approval, cancelled and reversed items are never
   included. Debtor and creditor invoices and registered assets always are.
 
+## Data file, automatic backups and change log
+
+Data & backup (Chrome or Edge on a computer: the installed app, a browser
+tab or the downloaded `.html` file; phones and tablets cannot write files).
+
+- **Data file:** every change is saved to a `.sqlite` file you choose.
+- **Several computers, one at a time:** put the data file in OneDrive or
+  Google Drive and use *Open existing data file* on each computer. Before
+  every save LedgerFlow checks the file; when you come back to the app (and
+  every 20 seconds while it is in front) it loads changes saved on the other
+  computer. If both changed, it asks which copy to keep and keeps the other
+  as a safety copy. An unchanged app never rewrites the file, so two open
+  computers do not keep re-saving to each other.
+- **Automatic backups:** choose a backup folder. After every change
+  LedgerFlow writes `LedgerFlow-backup-YYYY-MM-DD_HH-MM-SS.sqlite` (saves in
+  the same second share one copy) and keeps the newest 20–500 (default 50).
+  Restore one with *Restore from a backup*.
+- **Change log:** `LedgerFlow-change-log.csv` in the same folder gets one row
+  per change (log id, date and time, user, project, action, reference,
+  statuses, amount, details). Opens in Excel; never trimmed; rows are not
+  repeated when several computers write to it.
+- Saving happens only while LedgerFlow is open; a web app cannot run after it
+  is closed. After Chrome restarts, click *Reconnect* once for the file and
+  the folder.
+
 ## Install as an app (PWA) and hosting
 
 LedgerFlow can be installed like an app (Start menu, desktop, phone home

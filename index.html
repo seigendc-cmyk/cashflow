@@ -543,23 +543,62 @@
             </div>
             <div class="card-pad space-y-4">
               <p class="text-sm2 text-zinc-600 leading-relaxed">
-                Link a file (for example in Documents). Your data then survives a power cut, a browser reset or cleared history. After restarting Chrome, click <b class="font-medium text-zinc-900">Reconnect</b> once to resume saving.
+                Link a file (for example in Documents, OneDrive or Google Drive). Your data then survives a power cut, a browser reset or cleared history. Works in Chrome or Edge on a computer: in the installed app, a browser tab or the downloaded file. After restarting Chrome, click <b class="font-medium text-zinc-900">Reconnect</b> once to resume saving.
               </p>
               <div class="callout callout-info items-center">
                 <span class="dot bg-zinc-400 shrink-0" aria-hidden="true"></span>
                 <p id="diskStatusText" class="text-xs font-medium text-zinc-600">Not linked. Data is saved in this browser only.</p>
               </div>
-              <p id="diskUnsupportedNote" class="hidden callout callout-warn">Your browser can't save to a file directly. Use the backup download instead.</p>
+              <p id="diskUnsupportedNote" class="hidden callout callout-warn">This browser can't save to a file directly (phones and tablets can't). Use Download backup file instead.</p>
               <div class="flex flex-wrap gap-2">
                 <button type="button" id="diskLinkBtn" onclick="linkDiskFile()" class="btn btn-primary">Create data file…</button>
                 <button type="button" id="diskOpenBtn" onclick="openDiskFile()" class="btn btn-secondary">Open existing data file…</button>
                 <button type="button" id="diskUnlinkBtn" onclick="unlinkDiskFile()" class="hidden btn btn-ghost">Stop saving to this file</button>
               </div>
               <p class="hint">"Open existing data file" replaces the data currently in the app with the file's data.</p>
+              <details class="text-sm2 text-zinc-600">
+                <summary class="cursor-pointer font-medium text-zinc-900">Using the same data on several computers</summary>
+                <ol class="list-decimal pl-5 mt-2 space-y-1 leading-relaxed">
+                  <li>On the first computer, create the data file inside your OneDrive or Google Drive folder.</li>
+                  <li>On each other computer, wait for it to sync, then choose <b class="font-medium text-zinc-900">Open existing data file…</b> and pick that file.</li>
+                  <li>Work on one computer at a time. When you come back to LedgerFlow it loads changes saved on the other computer (it also checks every 20 seconds). If both copies changed, it asks which to keep and keeps the other as a safety copy.</li>
+                </ol>
+              </details>
             </div>
           </div>
 
-          <div class="space-y-4">
+          <div class="card xl:col-span-2" id="backupFolderCard">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Automatic backups and change log</h2>
+                <p class="card-subtitle">After every change, a dated copy of all data and a line in a change log you can open in Excel.</p>
+              </div>
+            </div>
+            <div class="card-pad space-y-4">
+              <div class="callout callout-info items-center">
+                <span id="backupFolderDot" class="dot bg-zinc-400 shrink-0" aria-hidden="true"></span>
+                <p id="backupFolderStatus" class="text-xs font-medium text-zinc-600">Not set up.</p>
+              </div>
+              <div class="flex flex-wrap items-end gap-2">
+                <button type="button" id="backupFolderChooseBtn" onclick="chooseBackupFolder()" class="btn btn-primary">Choose backup folder…</button>
+                <button type="button" id="backupFolderReconnectBtn" onclick="reconnectBackupFolder()" class="hidden btn btn-secondary">Reconnect</button>
+                <button type="button" id="backupFolderStopBtn" onclick="stopBackupFolder()" class="hidden btn btn-ghost">Stop backups</button>
+                <div class="ml-auto">
+                  <label for="backupKeepSelect" class="label">Keep the newest</label>
+                  <select id="backupKeepSelect" class="field field-sm w-auto" onchange="setBackupKeep(this.value)">
+                    <option value="20">20 copies</option>
+                    <option value="50" selected>50 copies</option>
+                    <option value="100">100 copies</option>
+                    <option value="250">250 copies</option>
+                    <option value="500">500 copies</option>
+                  </select>
+                </div>
+              </div>
+              <p class="hint">Copies are named <code class="font-mono">LedgerFlow-backup-date_time.sqlite</code>; older ones beyond the number kept are deleted. To go back to one, use <b class="font-medium text-zinc-900">Restore from a backup</b> and pick it. The log, <code class="font-mono">LedgerFlow-change-log.csv</code>, lists who changed what and when, and is never trimmed. Choose a folder inside OneDrive or Google Drive to keep the copies in the cloud as well. Saving happens while LedgerFlow is open; after Chrome restarts, click Reconnect once.</p>
+            </div>
+          </div>
+
+          <div class="space-y-4 xl:row-span-2 xl:col-start-3 xl:row-start-1">
             <div class="card card-pad space-y-3">
               <h2 class="card-title">Download a backup</h2>
               <p class="text-xs text-zinc-500 leading-relaxed">A complete <code class="font-mono">.sqlite</code> snapshot of every project, account, transaction, note and setting.</p>

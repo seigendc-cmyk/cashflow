@@ -16,6 +16,7 @@ import { loadBinaryFromStorage, updateSQLiteStatusBadge } from '../storage/persi
 import { showNotice } from '../transactions/lifecycle.js';
 import { initRouter } from '../ui/router.js';
 import { initPWA } from './pwa.js';
+import { restoreBackupFolder } from '../storage/backup-folder.js';
 
 async function bootstrapSQLiteApp() {
   try {
@@ -60,6 +61,7 @@ async function bootstrapSQLiteApp() {
   }
   initRouter();
   await restoreDiskLink();
+  await restoreBackupFolder();
 }
 
 function initAdminLayer() {

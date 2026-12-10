@@ -5,6 +5,7 @@
 import { store } from '../core/store.js';
 import { IDB_DB_NAME, IDB_RECORD_KEY, IDB_STORE_NAME, LS_FALLBACK_KEY } from '../core/store.js';
 import { renderDiskStatus, writeToDisk } from './disk-file.js';
+import { backupAfterSave } from './backup-folder.js';
 
 // =========================================================================
 // STORAGE ENGINE: TWO CHECKED BROWSER COPIES (A/B) + LINKED DISK FILE
@@ -32,7 +33,9 @@ store.storageLoadReport = { source: null, savedAt: null, usedOlderCopy: false, a
 store.idbConnection = null;
 
 // status: none | unsupported | needs-permission | conflict | connected | error
-const disk = { handle: null, name: '', status: 'none', lastSavedAt: null, error: '', knownModified: null, knownSize: null, conflict: null };
+// fileCrc: checksum of what the file holds as far as we know; dirty: the app has
+// changes not yet in the file; lastSyncAt: when app and file last matched.
+const disk = { handle: null, name: '', status: 'none', lastSavedAt: null, error: '', knownModified: null, knownSize: null, conflict: null, fileCrc: null, dirty: false, lastSyncAt: null };
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -280,6 +283,8 @@ async function writeSnapshot(bytes) {
   }
 
   await writeToDisk(bytes);
+  // Dated copy and change log in the backup folder, without holding up the save.
+  store.backupInFlight = backupAfterSave(bytes);
   updateSQLiteStatusBadge();
 }
 

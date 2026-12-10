@@ -5,7 +5,7 @@
 import { store } from '../core/store.js';
 import { loadDatabaseFromBytes } from '../backup/backup.js';
 import { can } from '../staff/permissions.js';
-import { DISK_HANDLE_KEY, SAFETY_COPY_KEY, bytesEqual, disk, idbDelete, idbGet, idbPut, persistSQLiteDatabase, sqliteIsHealthy, summarizeDatabase } from './persistence.js';
+import { DISK_HANDLE_KEY, SAFETY_COPY_KEY, bytesEqual, crc32, disk, idbDelete, idbGet, idbPut, persistSQLiteDatabase, sqliteIsHealthy, summarizeDatabase } from './persistence.js';
 import { showNotice } from '../transactions/lifecycle.js';
 import { closeDialog, onDialogDismiss, openDialog } from '../ui/dialogs.js';
 
@@ -28,25 +28,47 @@ function fmtStamp(d) {
 async function rememberDiskLink() {
   if (!disk.handle) return;
   try {
-    await idbPut(DISK_HANDLE_KEY, { handle: disk.handle, knownModified: disk.knownModified, knownSize: disk.knownSize });
+    if (!disk.dirty) disk.lastSyncAt = new Date().toISOString();
+    await idbPut(DISK_HANDLE_KEY, { handle: disk.handle, knownModified: disk.knownModified, knownSize: disk.knownSize, fileCrc: disk.fileCrc, lastSyncAt: disk.lastSyncAt });
   } catch (e) {
     console.warn('Could not remember the linked file:', e);
   }
 }
 
+// True when the file is no longer what this browser last wrote or loaded:
+// another computer (e.g. through OneDrive or Google Drive) has saved it.
+async function fileChangedElsewhere() {
+  if (!disk.handle || disk.knownModified == null) return false;
+  const f = await disk.handle.getFile();
+  return f.lastModified !== disk.knownModified || f.size !== disk.knownSize;
+}
+
 async function writeToDisk(bytes) {
   if (!disk.handle || disk.status !== 'connected') return;
   try {
+    // Never overwrite changes saved on another computer: compare first.
+    if (await fileChangedElsewhere()) {
+      disk.dirty = true;
+      await reconcileDiskFile();
+      return;
+    }
+    // Nothing new (e.g. just after loading the file): leave it untouched, so
+    // two computers never keep re-saving the same data to each other.
+    const crc = crc32(bytes);
+    if (disk.fileCrc === crc && disk.knownModified != null) { disk.dirty = false; await rememberDiskLink(); renderDiskStatus(); return; }
     const w = await disk.handle.createWritable();
     await w.write(bytes);
     await w.close();
     const f = await disk.handle.getFile();
     disk.knownModified = f.lastModified;
     disk.knownSize = f.size;
+    disk.fileCrc = crc;
+    disk.dirty = false;
     disk.lastSavedAt = new Date();
     disk.error = '';
     await rememberDiskLink();
   } catch (e) {
+    disk.dirty = true;
     disk.error = e && e.name === 'NotFoundError' ? 'The file was moved, renamed or deleted.' : (e && e.message) || String(e);
     disk.status = 'error';
     try {
@@ -59,7 +81,7 @@ async function writeToDisk(bytes) {
 
 async function linkDiskFile() {
   if (!diskSupported()) {
-    showNotice('Saving to a file needs Chrome or Edge, with LedgerFlow opened by double-clicking the .html file.', 'error');
+    showNotice('Saving to a file needs Chrome or Edge on a computer (Windows, Mac or Linux). It works in the installed app, a browser tab or the downloaded .html file; phones and tablets cannot do it.', 'error');
     return;
   }
   let handle;
@@ -73,6 +95,8 @@ async function linkDiskFile() {
   disk.name = handle.name;
   disk.status = 'connected';
   disk.conflict = null;
+  disk.knownModified = null; // a new file: write it without comparing
+  disk.fileCrc = null;
   await persistSQLiteDatabase();
   if (disk.status === 'connected') {
     showNotice(`Linked to "${handle.name}". Every change is now saved to this file as well.`, 'success');
@@ -83,7 +107,7 @@ async function linkDiskFile() {
 
 async function openDiskFile() {
   if (!diskSupported()) {
-    showNotice('Opening a data file needs Chrome or Edge, with LedgerFlow opened by double-clicking the .html file.', 'error');
+    showNotice('Opening a data file needs Chrome or Edge on a computer (Windows, Mac or Linux). It works in the installed app, a browser tab or the downloaded .html file; phones and tablets cannot do it.', 'error');
     return;
   }
   let handle;
@@ -106,6 +130,10 @@ async function openDiskFile() {
   disk.handle = handle;
   disk.name = handle.name;
   disk.conflict = null;
+  disk.knownModified = file.lastModified;
+  disk.knownSize = file.size;
+  disk.fileCrc = crc32(bytes);
+  disk.dirty = false;
   disk.status = perm === 'granted' ? 'connected' : 'needs-permission';
   if (disk.status !== 'connected') await rememberDiskLink();
   await loadDatabaseFromBytes(bytes);
@@ -130,6 +158,7 @@ async function unlinkDiskFile() {
 }
 
 async function restoreDiskLink() {
+  startDiskWatch();
   if (!diskSupported()) {
     disk.status = 'unsupported';
     renderDiskStatus();
@@ -145,6 +174,10 @@ async function restoreDiskLink() {
   disk.name = rec.handle.name;
   disk.knownModified = rec.knownModified ?? null;
   disk.knownSize = rec.knownSize ?? null;
+  disk.fileCrc = rec.fileCrc ?? null;
+  disk.lastSyncAt = rec.lastSyncAt || null;
+  // Saved in this browser after the file was last in step: the app has changes the file lacks.
+  disk.dirty = !!(store.lastSavedAt && (!rec.lastSyncAt || store.lastSavedAt.getTime() > new Date(rec.lastSyncAt).getTime() + 2000));
   disk.status = 'needs-permission';
   let perm = 'prompt';
   try { perm = await rec.handle.queryPermission({ mode: 'readwrite' }); } catch (e) { /* ignore */ }
@@ -181,7 +214,23 @@ async function reconcileDiskFile() {
   const appBytes = store.db ? store.db.export() : null;
   const unchangedSinceOurLastSave = disk.knownModified != null && file.lastModified === disk.knownModified && file.size === disk.knownSize;
 
-  if (fileBytes.length === 0 || unchangedSinceOurLastSave || bytesEqual(fileBytes, appBytes)) {
+  if (bytesEqual(fileBytes, appBytes)) {
+    disk.status = 'connected';
+    disk.conflict = null;
+    disk.knownModified = file.lastModified;
+    disk.knownSize = file.size;
+    disk.fileCrc = crc32(fileBytes);
+    disk.dirty = false;
+    await rememberDiskLink();
+    renderDiskStatus();
+    return;
+  }
+  // Saved on another computer while this app had nothing unsaved: load it.
+  if (!unchangedSinceOurLastSave && disk.knownModified != null && !disk.dirty && fileBytes.length && sqliteIsHealthy(fileBytes)) {
+    await loadNewerFile(file, fileBytes);
+    return;
+  }
+  if (fileBytes.length === 0 || unchangedSinceOurLastSave) {
     // The file is empty, or is exactly what this browser last wrote:
     // the app's copy is the continuation, so bring the file up to date.
     disk.status = 'connected';
@@ -204,6 +253,48 @@ async function reconcileDiskFile() {
   renderDiskStatus();
   const locked = document.getElementById('lockScreen') && !document.getElementById('lockScreen').classList.contains('hidden');
   if (!locked) openDiskConflictModal();
+}
+
+async function loadNewerFile(file, fileBytes) {
+  await keepSafetyCopy(store.db ? store.db.export() : null, `App copy before loading the newer "${disk.name}"`);
+  disk.status = 'connected';
+  disk.conflict = null;
+  disk.knownModified = file.lastModified;
+  disk.knownSize = file.size;
+  disk.fileCrc = crc32(fileBytes);
+  disk.dirty = false;
+  disk.lastLoadedAt = new Date();
+  await rememberDiskLink();
+  const editing = document.querySelector('dialog[open], .dialog[open]');
+  await loadDatabaseFromBytes(fileBytes);
+  renderDiskStatus();
+  showNotice(`Loaded the latest data from "${disk.name}" (saved ${fmtStamp(file.lastModified)}, on another computer or by another copy of LedgerFlow).${editing ? ' A form you had open may need to be opened again.' : ''}`, 'info');
+}
+
+// Check the linked file for changes saved elsewhere when you come back to the
+// app, and every 20 seconds while it is in front.
+let watchTimer = null;
+let checking = false;
+async function checkDiskFileForChanges() {
+  if (checking || disk.status !== 'connected' || !disk.handle || store.saveInFlight) return;
+  checking = true;
+  try {
+    if (await fileChangedElsewhere()) await reconcileDiskFile();
+  } catch (e) {
+    disk.error = e && e.name === 'NotFoundError' ? 'The file was moved, renamed or deleted.' : (e && e.message) || String(e);
+    disk.status = 'error';
+    renderDiskStatus();
+  } finally {
+    checking = false;
+  }
+}
+
+function startDiskWatch() {
+  if (watchTimer) return;
+  const onBack = () => { if (document.visibilityState === 'visible') checkDiskFileForChanges(); };
+  window.addEventListener('focus', onBack);
+  document.addEventListener('visibilitychange', onBack);
+  watchTimer = setInterval(() => { if (document.visibilityState === 'visible') checkDiskFileForChanges(); }, 20000);
 }
 
 function openDiskConflictModal() {
@@ -256,6 +347,8 @@ async function resolveDiskConflict(choice) {
     await keepSafetyCopy(c.fileBytes, `File "${disk.name}" overwritten with the app copy`);
     disk.status = 'connected';
     disk.conflict = null;
+    // You chose to overwrite the file: accept its current state as the starting point.
+    try { const f = await disk.handle.getFile(); disk.knownModified = f.lastModified; disk.knownSize = f.size; disk.fileCrc = null; } catch (e) { /* the save below reports it */ }
     closeDiskConflictModal();
     await persistSQLiteDatabase();
     showNotice(`"${disk.name}" now matches the app.`, 'success');
@@ -363,7 +456,7 @@ function renderDiskStatus() {
   if (panelText) {
     const txt = {
       none: 'Not linked. Data is saved in this browser only.',
-      unsupported: 'Not available in this browser. Use Chrome or Edge and open LedgerFlow by double-clicking the .html file.',
+      unsupported: 'Not available in this browser. Use Chrome or Edge on a computer; it works in the installed app, a browser tab or the .html file. Phones and tablets cannot save to a file, so use the backup download there.',
       'needs-permission': `Linked to ${disk.name}. Click Reconnect to resume saving.`,
       conflict: `Linked to ${disk.name}. Paused: choose which copy to keep.`,
       connected: `Saving every change to ${disk.name}${savedTime ? ` (last ${savedTime})` : ''}.`,
@@ -390,6 +483,7 @@ window.addEventListener('beforeunload', e => {
 onDialogDismiss('diskConflictModal', () => resolveDiskConflict('later'));
 
 export {
+  checkDiskFileForChanges,
   SQLITE_PICKER_TYPES,
   closeDiskConflictModal,
   diskSupported,
