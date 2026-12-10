@@ -55,6 +55,8 @@ function dismissTopDialog() {
 document.addEventListener('keydown', e => {
   const top = openStack[openStack.length - 1];
   if (!top) return;
+  // Keys inside the help panel belong to the panel, not the dialog under it.
+  if (e.target instanceof Element && e.target.closest('#helpPanel')) return;
   const el = document.getElementById(top.id);
   if (!el || el.classList.contains('hidden')) { openStack.pop(); return; }
   if (e.key === 'Escape') {

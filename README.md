@@ -134,6 +134,35 @@ LedgerFlow derives from what you already enter; data entry does not change.
 - Drafts, items pending approval, cancelled and reversed items are never
   included. Debtor and creditor invoices and registered assets always are.
 
+## Help
+
+Press **F1** on any screen, or click **Help** in the top bar. The help opens
+beside the screen (over it on narrow screens) at the page for that screen; an
+open form stays open and keeps what you typed. Search the whole book, follow
+links, and use **Take me there** to open the screen a page is about. **Open
+as a book** reads it from the start, with contents, ← / → page turning,
+bookmarks, and printing of a chapter or the whole book. Help works offline.
+
+Content lives in `src/help/chapters/`, one Markdown file per chapter; file
+names sort into book order. A file starts with front matter:
+
+```
+---
+chapter: daily-work.dashboard
+part: Daily work
+title: The dashboard and cash grid
+---
+```
+
+Each page is a `## Title` followed by
+`<!-- id: page-id | screens: dashboard | keywords: word, word -->` and its
+text. Keep ids stable: other pages link to them. Extra markup:
+`[[Go: reports:PNL]]` (Take me there; a route from `src/ui/router.js`, or
+`reports:<TAB>`, `settings:<TAB>`, `entry-form:IN|OUT|CAPEX`,
+`capex-planner`), and `[text](help:page-id)` for a link to another page.
+Keep pages under 250 words. `tests/help-content.test.cjs` checks all of
+this when you run `npm test`.
+
 ## Data file, automatic backups and change log
 
 Data & backup (Chrome or Edge on a computer: the installed app, a browser

@@ -38,13 +38,18 @@ import * as m27 from './bootstrap.js';
 import * as mViews from '../projection/views.js';
 import * as mViewFilter from '../ui/view-filter.js';
 import * as mCapex from '../assets/capex-planner.js';
+import * as mHelpContent from '../help/book-content.js';
+import * as mHelpContext from '../help/context.js';
+import * as mHelpPanel from '../help/help-panel.js';
+import * as mHelpBook from '../help/book-reader.js';
+import * as mHelpPrint from '../help/help-print.js';
 import * as mStatements from '../reports/statements.js';
 import * as mLedger from '../reports/accounts-ledger.js';
 import * as mPwa from './pwa.js';
 import * as mBackupFolder from '../storage/backup-folder.js';
 
 export function installGlobalBridge() {
-  for (const mod of [mShell, mRouter, mDialogs, mViews, mViewFilter, mCapex, mStatements, mLedger, mPwa, mBackupFolder, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27]) {
+  for (const mod of [mShell, mRouter, mDialogs, mViews, mViewFilter, mCapex, mHelpContent, mHelpContext, mHelpPanel, mHelpBook, mHelpPrint, mStatements, mLedger, mPwa, mBackupFolder, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27]) {
     for (const [name, value] of Object.entries(mod)) window[name] = value;
   }
   for (const key of Object.keys(store)) {

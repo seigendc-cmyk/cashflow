@@ -1,5 +1,6 @@
 @import './fonts.css';
 @import './components.css';
+@import './help.css';
 
 @tailwind base;
 @tailwind components;

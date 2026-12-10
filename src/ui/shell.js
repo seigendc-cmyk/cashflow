@@ -127,7 +127,8 @@ const SHORTCUTS = [
   { keys: ['G', 'P'], label: 'Go to Projects' },
   { keys: ['G', 'S'], label: 'Go to Settings' },
   { keys: ['Esc'], label: 'Close dialog, menu or popover' },
-  { keys: ['?'], label: 'Show this list' }
+  { keys: ['?'], label: 'Show this list' },
+  { keys: ['F1'], label: 'Help for this screen' }
 ];
 const GO_KEYS = { d: 'dashboard', t: 'register', b: 'arap', f: 'assets', r: 'reports', a: 'accounts', p: 'projects', s: 'settings' };
 
@@ -155,6 +156,12 @@ document.addEventListener('keydown', e => {
   const lock = document.getElementById('lockScreen');
   if (lock && !lock.classList.contains('hidden')) return;
 
+  // F1 works everywhere, even in an open form: help opens beside it.
+  if (e.key === 'F1') {
+    e.preventDefault();
+    if (typeof window.openHelp === 'function') window.openHelp();
+    return;
+  }
   if (e.key === 'Escape') {
     closeNewEntryMenu(true);
     closeMobileNav();
