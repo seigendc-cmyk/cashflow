@@ -9,6 +9,14 @@
   <meta name="apple-mobile-web-app-title" content="LedgerFlow" />
   <title>LedgerFlow — Cashflow &amp; Liquidity</title>
   <script>
+    // The old address cashflow.pages.dev moved to ledgerflow.seigencl.com.
+    // Only that exact address: preview links (xyz.cashflow.pages.dev), the
+    // downloaded .html file and local testing are left alone.
+    if (location.hostname === 'cashflow.pages.dev') {
+      location.replace('https://ledgerflow.seigencl.com' + location.pathname + location.search + location.hash);
+    }
+  </script>
+  <script>
     // Start-up watchdog: if the app has not started after a while, show why
     // instead of a blank page. Plain script so it runs even if modules fail.
     (function () {

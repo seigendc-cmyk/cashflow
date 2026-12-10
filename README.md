@@ -161,6 +161,11 @@ tab or the downloaded `.html` file; phones and tablets cannot write files).
 
 ## Install as an app (PWA) and hosting
 
+The app lives at https://ledgerflow.seigencl.com. The old address
+https://cashflow.pages.dev opens the new one (the same page), set in a
+small script at the top of `index.html`. Cloudflare preview links
+(`xyz.cashflow.pages.dev`) are not redirected.
+
 LedgerFlow can be installed like an app (Start menu, desktop, phone home
 screen) and opens offline, when it is served over **https**. Opened as a
 file it works as before.
